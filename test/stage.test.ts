@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BLEND_MODES } from "../src/blend";
-import { MAX_LAYERS } from "../src/layers";
+import { layersPatch, MAX_LAYERS, type Layer } from "../src/layers";
 import { buildStage, EXT_ID, HELPERS, INLINE_GLSL, PARAM, paramKey, STAGE_ID } from "../src/stage";
+import type { ProcessingStageContribution } from "../src/safelight";
 import { inlineFetches } from "./fetch-budget";
 
 describe("stage contract", () => {
@@ -31,7 +32,7 @@ describe("stage contract", () => {
         ...[0, 1, 2, 3].flatMap((i) => [
           [`mode${i}`, "int", 0],
           [`opacity${i}`, "float", 1],
-          [`visible${i}`, "bool", true],
+          [`visible${i}`, "bool", false],
         ]),
         ["highlight", "int", -1],
         ["highlightStrength", "float", 0],
@@ -43,6 +44,62 @@ describe("stage contract", () => {
   it("has no passes and isn't maskable", () => {
     expect(stage.passes).toBeUndefined();
     expect("mask" in stage).toBe(false);
+  });
+});
+
+/** Core's dormancy test: every listed uniform, as the bag or its default binds
+ *  it, equals the value given. */
+function dormant(stage: ProcessingStageContribution, bag: Record<string, unknown>): boolean {
+  const rest = stage.dormantWhen;
+  if (!rest) return false;
+  return Object.entries(rest).every(([key, value]) => {
+    const qualified = `${stage.id}.${key}`;
+    const bound = qualified in bag ? bag[qualified] : stage.uniforms.find((u) => u.key === key)?.default;
+    return bound === value;
+  });
+}
+
+describe("dormancy", () => {
+  const stage = buildStage();
+  const painted = (over: Partial<Layer> = {}): Layer => ({
+    id: "a",
+    name: "A",
+    dabs: [{ x: 0.5, y: 0.5, radius: 0.1, erase: false, feather: 0, opacity: 1, flow: 1, color: [1, 0, 0] }],
+    mode: 0,
+    opacity: 1,
+    visible: true,
+    ...over,
+  });
+
+  it("names only uniforms the stage declares, the hover tint among them", () => {
+    const keys = new Set(stage.uniforms.map((u) => u.key));
+    expect(Object.keys(stage.dormantWhen ?? {}).every((k) => keys.has(k))).toBe(true);
+    expect(stage.dormantWhen).toMatchObject({ highlight: -1 });
+  });
+
+  it("rests on a photo that was never painted", () => {
+    expect(dormant(stage, {})).toBe(true);
+  });
+
+  it("works on a photo painted before 1.2.1, whose empty slots were written visible", () => {
+    const bag = {
+      [PARAM.layers]: [{ id: "a", name: "A", dabs: painted().dabs }],
+      ...Object.fromEntries([0, 1, 2, 3].map((i) => [paramKey("visible", i), true])),
+    };
+    expect(dormant(stage, bag)).toBe(false);
+  });
+
+  it("works on a photo with a visible layer", () => {
+    expect(dormant(stage, layersPatch([painted()]))).toBe(false);
+  });
+
+  it("rests once every layer is gone or hidden", () => {
+    expect(dormant(stage, layersPatch([]))).toBe(true);
+    expect(dormant(stage, layersPatch([painted({ visible: false })]))).toBe(true);
+  });
+
+  it("works while a hidden layer's row is hovered, so its tint shows", () => {
+    expect(dormant(stage, { ...layersPatch([painted({ visible: false })]), [PARAM.highlight]: 0 })).toBe(false);
   });
 });
 

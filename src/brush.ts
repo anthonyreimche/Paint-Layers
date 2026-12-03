@@ -1,9 +1,9 @@
-// The brush's pure stroke model, a port of the masking panel's rules: dabs are
-// captured in source-UV with the brush settings and colour frozen at paint
-// time, spaced a quarter radius apart measured in aspect-corrected UV (so
-// spacing is round on screen), and Shift+click interpolates a straight line at
-// that spacing. The first dab of each stroke carries `strokeStart`, so core
-// caps every stroke's opacity on its own and stacks the strokes.
+// The brush's pure stroke model: dabs are captured in source-UV with the brush
+// settings and colour frozen at paint time. Where they land along a stroke or
+// a Shift+click line is core's brush seam (api.develop.brush.shouldStamp and
+// lineDabs), the spacing Masking uses. The first dab of each stroke carries
+// `strokeStart`, so core caps every stroke's opacity on its own and stacks the
+// strokes.
 //
 // With a brush tip, each spacing step lays `count` dabs instead, scattered
 // across the stroke, shrunk, turned and thinned at random (an injected source,
@@ -86,8 +86,6 @@ export interface Dab extends PaintDab {
   flow: number;
 }
 
-export const DAB_SPACING = 0.25;
-
 export function makeDab(
   p: Point,
   brush: BrushState,
@@ -108,17 +106,11 @@ export function makeDab(
   };
 }
 
-export function dabDistance(a: Point, b: Point, aspect: number): number {
-  return Math.hypot((b.x - a.x) * aspect, b.y - a.y);
-}
-
-/** Distance between stamps, in aspect-corrected UV. */
-export function stampSpacing(brush: BrushState): number {
-  return brush.tip ? brush.tip.spacing * 2 * brush.brushSize : brush.brushSize * DAB_SPACING;
-}
-
-export function shouldStamp(last: Point, cur: Point, brush: BrushState, aspect: number): boolean {
-  return dabDistance(last, cur, aspect) >= stampSpacing(brush);
+/** The gap between stamps as a share of the radius, for core's shouldStamp
+ *  and lineDabs. A tip's spacing is a share of the diameter; undefined keeps
+ *  the round brush on core's own spacing. */
+export function stampSpacing(brush: BrushState): number | undefined {
+  return brush.tip ? brush.tip.spacing * 2 : undefined;
 }
 
 /** The dabs of one spacing step at `p`. `direction` is the stroke's UV
@@ -160,24 +152,22 @@ export function strokeDabs(
   return dabs;
 }
 
-export function lineDabs(
+/** A Shift+click line from `from`: the brush's dabs at each of `steps`, the
+ *  points core's lineDabs lays, turned along the line. */
+export function lineStroke(
   from: Point,
-  to: Point,
+  steps: readonly Point[],
   brush: BrushState,
   colour: Readonly<Colour>,
   aspect: number,
   altKey: boolean,
   random: Random = Math.random,
 ): Dab[] {
-  const steps = Math.max(1, Math.ceil(dabDistance(from, to, aspect) / stampSpacing(brush)));
+  const to = steps[steps.length - 1] ?? from;
   const direction = { x: to.x - from.x, y: to.y - from.y };
-  const dabs: Dab[] = [];
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const p = { x: from.x + direction.x * t, y: from.y + direction.y * t };
-    dabs.push(...strokeDabs(p, direction, brush, colour, aspect, altKey, i === 1, random));
-  }
-  return dabs;
+  return steps.flatMap((p, i) =>
+    strokeDabs({ x: p.x, y: p.y }, direction, brush, colour, aspect, altKey, i === 0, random),
+  );
 }
 
 /** A colour input's "#rrggbb" as display-encoded sRGB, 0 to 1; white for

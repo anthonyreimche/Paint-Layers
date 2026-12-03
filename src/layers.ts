@@ -7,7 +7,7 @@
 
 import type { PaintDab, PaintLayer } from "./safelight";
 import { BLEND_MODES } from "./blend";
-import { LAYER_DEFAULTS, MAX_LAYERS, PARAM, paramKey } from "./stage";
+import { EMPTY_SLOT_VISIBLE, LAYER_DEFAULTS, MAX_LAYERS, PARAM, paramKey } from "./stage";
 
 export { MAX_LAYERS };
 
@@ -78,14 +78,14 @@ export function readLayers(bag: Record<string, unknown>): Layer[] {
 }
 
 /** The bag entries for `layers`: the list, and every slot's settings, the
- *  empty slots at their defaults. */
+ *  empty slots at their defaults and hidden. */
 export function layersPatch(layers: readonly Layer[]): Record<string, unknown> {
   const patch: Record<string, unknown> = { [PARAM.layers]: storedLayers(layers) };
   for (let i = 0; i < MAX_LAYERS; i++) {
     const l = layers[i];
     patch[paramKey("mode", i)] = l ? l.mode : LAYER_DEFAULTS.mode;
     patch[paramKey("opacity", i)] = l ? l.opacity : LAYER_DEFAULTS.opacity;
-    patch[paramKey("visible", i)] = l ? l.visible : LAYER_DEFAULTS.visible;
+    patch[paramKey("visible", i)] = l ? l.visible : EMPTY_SLOT_VISIBLE;
   }
   return patch;
 }

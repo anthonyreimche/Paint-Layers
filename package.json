@@ -1,7 +1,7 @@
 {
   "name": "safelight-paint-layers",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Paint Layers extension for Safelight — brush colour onto up to four layers over the photo, each with a blend mode and opacity.",
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "@types/react": "^19.2.17",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "zustand": "^5.1.0"
   },
   "keywords": [
     "safelight-extension"

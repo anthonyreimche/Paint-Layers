@@ -22,6 +22,11 @@ export const MAX_LAYERS = 4;
 
 export const LAYER_DEFAULTS = { mode: 0, opacity: 1, visible: true } as const;
 
+/** A slot no layer fills is hidden, so a photo with no visible layer leaves
+ *  the stage dormant. Photos painted before 1.2.1 wrote every slot visible
+ *  and so keep the stage, whatever their layers. */
+export const EMPTY_SLOT_VISIBLE = false;
+
 export type SlotKey = "mode" | "opacity" | "visible";
 
 /** A layer slot's qualified param-bag key, e.g. "paint-layers.composite.mode2". */
@@ -67,7 +72,7 @@ const slotUniforms = (i: number): UniformDeclaration[] => [
     range: { min: 0, max: 1 },
     label: `Layer ${i + 1} opacity`,
   },
-  { key: `visible${i}`, glslType: "bool", default: LAYER_DEFAULTS.visible, label: `Layer ${i + 1} visible` },
+  { key: `visible${i}`, glslType: "bool", default: EMPTY_SLOT_VISIBLE, label: `Layer ${i + 1} visible` },
 ];
 
 export const HELPERS = `
@@ -141,5 +146,10 @@ export function buildStage(): ProcessingStageContribution {
     textures: [{ key: "layers", kind: "paint" }],
     helpers: HELPERS,
     glsl: INLINE_GLSL,
+    // A hovered hidden layer is still tinted, so the hover keeps the stage in.
+    dormantWhen: {
+      ...Object.fromEntries(SLOTS.map((i) => [`visible${i}`, EMPTY_SLOT_VISIBLE])),
+      highlight: -1,
+    },
   };
 }

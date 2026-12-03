@@ -6,20 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { hslToHex, hexToRgb } from "../src/brush";
 import { initRuntime } from "../src/runtime";
 import { initStore, store } from "../src/store";
-import type { SafelightAPI, StateCreator, StoreApi } from "../src/safelight";
-
-function fakeStore<T extends object>(init: StateCreator<T>): StoreApi<T> {
-  let state: T;
-  const set = (partial: Partial<T> | ((s: T) => Partial<T>)) => {
-    state = { ...state, ...(typeof partial === "function" ? partial(state) : partial) };
-  };
-  const get = () => state;
-  state = init(set, get);
-  const hook = ((selector?: (s: T) => unknown) => (selector ? selector(state) : state)) as StoreApi<T>;
-  hook.getState = get;
-  hook.setState = set;
-  return hook;
-}
+import type { SafelightAPI } from "../src/safelight";
+import { fakeStore } from "./fake-store";
 
 function start() {
   initRuntime({

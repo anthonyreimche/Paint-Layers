@@ -1,9 +1,8 @@
-// The Develop panel, laid out and styled like the Masking panel (styles.ts):
-// the add button, a status line with Paint/Done, the brush while it is on,
-// the layer list (top layer first, as it stacks; double-click a name to
-// rename), and the chosen layer's blend mode and opacity.
+// The Develop panel, laid out like the Masking panel (styles.ts): the add
+// button, a status line with Paint/Done, the brush while it is on, the layer
+// list (top layer first, as it stacks), and the chosen layer's blend mode and
+// opacity.
 
-import type { ChangeEvent, KeyboardEvent, MouseEvent } from "react";
 import { BLEND_MODES } from "./blend";
 import { MAX_LAYERS, readLayers, resolveActive, type Layer } from "./layers";
 import {
@@ -18,15 +17,21 @@ import { api, h } from "./runtime";
 import { dynamicsOf, store } from "./store";
 import { cls } from "./styles";
 import { highlightLayer } from "./highlight";
-import { groupTips, tipThumbnail } from "./tips";
-import type { BrushTipContribution } from "./safelight";
+import { PAINT_TOOL } from "./Overlay";
 
 const MODE_OPTIONS = BLEND_MODES.map((m, i) => ({ value: String(i), label: m.label }));
+
+const NAME_LENGTH = 40;
+
+/** The most Spacing and Scatter take, in percent of the diameter: as far as a
+ *  tip's own settings go (BrushTipSettings, 10). */
+const TIP_SPREAD_MAX = 1000;
 
 export function PaintPanel() {
   const a = api();
   const { Panel, Slider } = a.components;
-  const { Select, ColourField, tokens } = a.ui;
+  const { Button, Select, ColourField, Text, Toggle, List, ListRow } = a.ui;
+  const { BrushTipPicker } = a.develop;
   const dev = a.stores.useDevelopStore;
   const react = a.react;
 
@@ -51,13 +56,38 @@ export function PaintPanel() {
   const brushFollowStroke = store()((s) => s.brushFollowStroke);
   const brushFlowJitter = store()((s) => s.brushFlowJitter);
   const tips = a.develop.useBrushTips();
-  const [renaming, setRenaming] = react.useState<{ id: string; value: string } | null>(null);
   const held = a.develop.useCanvasToolHeld();
+  // The colour field's eyedropper holds the canvas as this extension's
+  // pick-drag tool, which lets the brush's canvas tool go.
+  const picking = a.develop.usePickDragHeld();
 
-  // Another tool took the canvas (crop, masks, heal): the brush goes off.
+  // A click in the colour field while the eyedropper is on, for this turn of
+  // the event loop: the eyedropper's own button letting the pick go, which is
+  // otherwise just like another tool taking the canvas.
+  const cancelledInField = react.useRef(false);
+  const noteFieldClick = () => {
+    if (!picking) return;
+    cancelledInField.current = true;
+    setTimeout(() => {
+      cancelledInField.current = false;
+    }, 0);
+  };
+
+  // Escape lets the eyedropper go back to the brush, not past it.
   react.useEffect(() => {
-    if (armed && !held) store().getState().setArmed(false);
-  }, [armed, held]);
+    if (!armed || !picking) return undefined;
+    return a.ui.onEscape(() => a.develop.setCanvasTool(PAINT_TOOL));
+  }, [armed, picking]);
+
+  // Another tool took the canvas (crop, masks, heal): the brush goes off. The
+  // eyedropper clicked off hands it back instead.
+  react.useEffect(() => {
+    if (!armed || held || picking) return;
+    if (cancelledInField.current) {
+      cancelledInField.current = false;
+      a.develop.setCanvasTool(PAINT_TOOL);
+    } else store().getState().setArmed(false);
+  }, [armed, held, picking]);
 
   const layers = readLayers(paramBag);
   const active = resolveActive(layers, activeId);
@@ -78,116 +108,50 @@ export function PaintPanel() {
     if (id) select(id);
   };
 
-  const on = (yes: boolean) => (yes ? ` ${cls.on}` : "");
-  // A button inside a row acts without also choosing the row's layer.
-  const inRow = (act: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    act();
-  };
-
-  const finishRename = () => {
-    if (!renaming) return;
-    const name = renaming.value.trim();
-    const layer = layers.find((l) => l.id === renaming.id);
-    setRenaming(null);
-    if (layer && name && name !== layer.name) setLayer(layer.id, { name }, "Rename Paint Layer");
-  };
-
-  const layerName = (layer: Layer) =>
-    renaming?.id === layer.id
-      ? h("input", {
-          autoFocus: true,
-          value: renaming.value,
-          maxLength: 40,
-          "aria-label": "Layer name",
-          className: cls.rename,
-          onClick: (e: MouseEvent<HTMLInputElement>) => e.stopPropagation(),
-          onChange: (e: ChangeEvent<HTMLInputElement>) => setRenaming({ id: layer.id, value: e.currentTarget.value }),
-          onBlur: finishRename,
-          onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setRenaming(null);
-          },
-        })
-      : h(
-          "span",
-          {
-            className: cls.name,
-            title: "Double-click to rename",
-            onDoubleClick: (e: MouseEvent<HTMLSpanElement>) => {
-              e.stopPropagation();
-              setRenaming({ id: layer.id, value: layer.name });
-            },
-          },
-          layer.name || "Untitled",
-          h("span", { className: cls.muted }, ` (${BLEND_MODES[layer.mode]?.label ?? "Normal"})`),
-        );
-
-  const layerRow = (layer: Layer, slot: number) =>
-    h(
-      "div",
-      {
-        key: layer.id,
-        title: "Paint on this layer",
-        className: cls.row + on(layer.id === active?.id) + (layer.visible ? "" : ` ${cls.off}`),
-        onClick: () => select(layer.id),
-        onMouseEnter: () => setHoveredId(layer.id),
-        onMouseLeave: () => setHoveredId(null),
+  const layerRow = (layer: Layer, slot: number) => {
+    const name = layer.name || "Untitled";
+    return h(ListRow, {
+      key: layer.id,
+      label: name,
+      detail: BLEND_MODES[layer.mode]?.label ?? "Normal",
+      title: "Paint on this layer; double-click to rename",
+      selected: layer.id === active?.id,
+      dimmed: !layer.visible,
+      visible: layer.visible,
+      onClick: () => select(layer.id),
+      onMouseEnter: () => setHoveredId(layer.id),
+      onMouseLeave: () => setHoveredId(null),
+      onToggleVisible: () =>
+        setLayer(layer.id, { visible: !layer.visible }, layer.visible ? "Hide Paint Layer" : "Show Paint Layer"),
+      onRename: (next: string) => {
+        const cut = next.slice(0, NAME_LENGTH).trimEnd();
+        if (cut !== layer.name) setLayer(layer.id, { name: cut }, "Rename Paint Layer");
       },
-      h(
-        "button",
+      // The name field takes the main button's place, so the pointer leaving
+      // the row while renaming never reaches onMouseLeave.
+      onRenamingChange: (open: boolean) => {
+        if (!open) setHoveredId(null);
+      },
+      actions: [
         {
-          type: "button",
-          title: layer.visible ? "Hide" : "Show",
-          "aria-label": layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`,
-          "aria-pressed": layer.visible,
-          className: cls.eye + (layer.visible ? "" : ` ${cls.hidden}`),
-          // Hovering the visibility toggle shouldn't tint the layer.
-          onMouseEnter: () => setHoveredId(null),
-          onMouseLeave: () => setHoveredId(layer.id),
-          onClick: inRow(() =>
-            setLayer(layer.id, { visible: !layer.visible }, layer.visible ? "Hide Paint Layer" : "Show Paint Layer"),
-          ),
-        },
-        layer.visible ? "◉" : "○",
-      ),
-      layerName(layer),
-      h(
-        "button",
-        {
-          type: "button",
+          label: `Move ${name} up`,
+          icon: "↑",
           title: "Move up",
-          "aria-label": `Move ${layer.name} up`,
-          className: `${cls.act} ${cls.reveal}`,
           disabled: slot === layers.length - 1,
-          onClick: inRow(() => shiftLayer(layer.id, 1)),
+          onClick: () => shiftLayer(layer.id, 1),
         },
-        "↑",
-      ),
-      h(
-        "button",
         {
-          type: "button",
+          label: `Move ${name} down`,
+          icon: "↓",
           title: "Move down",
-          "aria-label": `Move ${layer.name} down`,
-          className: `${cls.act} ${cls.reveal}`,
           disabled: slot === 0,
-          onClick: inRow(() => shiftLayer(layer.id, -1)),
+          onClick: () => shiftLayer(layer.id, -1),
         },
-        "↓",
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          title: "Delete layer",
-          "aria-label": `Delete ${layer.name}`,
-          className: `${cls.remove} ${cls.reveal}`,
-          onClick: inRow(() => removeLayer(layer.id)),
-        },
-        "×",
-      ),
-    );
+      ],
+      onRemove: () => removeLayer(layer.id),
+      removeLabel: `Delete ${name}`,
+    });
+  };
 
   const layerEditor = (layer: Layer) =>
     h(
@@ -201,11 +165,11 @@ export function PaintPanel() {
           { className: cls.head },
           h("span", { className: cls.caption }, "Blending"),
           h(
-            "button",
+            Button,
             {
-              type: "button",
+              variant: "ghost",
+              size: "sm",
               title: "Reset this layer's blend mode and opacity",
-              className: cls.reset,
               onClick: () => setLayer(layer.id, { mode: 0, opacity: 1 }, "Reset Paint Layer"),
             },
             "Reset",
@@ -228,13 +192,8 @@ export function PaintPanel() {
           onCommit: () => commitDrag("Paint Layer Opacity"),
         }),
         h(
-          "button",
-          {
-            type: "button",
-            className: cls.addComponent,
-            disabled: layer.dabs.length === 0,
-            onClick: () => clearLayer(layer.id),
-          },
+          Button,
+          { size: "sm", full: true, disabled: layer.dabs.length === 0, onClick: () => clearLayer(layer.id) },
           "Clear Layer",
         ),
       ),
@@ -259,8 +218,9 @@ export function PaintPanel() {
       max,
       step: 1,
       defaultValue,
+      // Core's Slider passes a typed value through as it is.
       onChange: (v: number) => {
-        set(v / scale);
+        set(Math.min(max, Math.max(min, Math.round(v))) / scale);
         store().getState().setBrushPreview(true);
       },
       onCommit: () => store().getState().setBrushPreview(false),
@@ -271,58 +231,17 @@ export function PaintPanel() {
   const tipDefaults = dynamicsOf(pickedTip?.brush);
   const dynamics = (patch: Parameters<typeof d.setBrushDynamics>[0]) => d.setBrushDynamics(patch);
 
-  const tipButton = (tip: BrushTipContribution) => {
-    const url = tipThumbnail(tip);
-    return h(
-      "button",
-      {
-        key: tip.id,
-        type: "button",
-        title: tip.label,
-        "aria-label": tip.label,
-        "aria-pressed": tip.id === pickedTip?.id,
-        className: cls.tip + on(tip.id === pickedTip?.id),
-        onClick: () => d.pickTip(tip.id, tip.brush),
-      },
-      url ? h("img", { src: url, alt: "", draggable: false }) : null,
-    );
-  };
-
   const tipPicker = () =>
     h(
       "div",
       { className: cls.section },
       h("span", { className: cls.caption }, "Brush"),
-      h(
-        "div",
-        { className: cls.tips },
-        h(
-          "button",
-          {
-            type: "button",
-            title: "Round",
-            "aria-label": "Round",
-            "aria-pressed": pickedTip === null,
-            className: cls.tip + on(pickedTip === null),
-            onClick: () => d.pickTip(null),
-          },
-          h("span", { className: cls.round }),
-        ),
-        groupTips(tips).flatMap((g) => (g.group === undefined ? g.tips.map(tipButton) : [])),
-      ),
-      ...groupTips(tips)
-        .filter((g) => g.group !== undefined)
-        .map((g) =>
-          h(
-            "div",
-            { key: g.group, className: cls.section },
-            h("span", { className: cls.caption }, g.group),
-            h("div", { className: cls.tips }, g.tips.map(tipButton)),
-          ),
-        ),
-      tips.length === 0
-        ? h("span", { className: cls.hint }, "Install Texture Brushes for fog, cloud and other brushes.")
-        : null,
+      h(BrushTipPicker, {
+        tips,
+        value: pickedTip?.id ?? null,
+        roundTitle: tips.length === 0 ? "Round. Install Texture Brushes for fog, cloud and other brushes" : "Round",
+        onChange: (id, tip) => d.pickTip(id, tip?.brush),
+      }),
     );
 
   const d = store().getState();
@@ -334,50 +253,49 @@ export function PaintPanel() {
       : "Paint to add a layer"
     : `${layers.length}/${MAX_LAYERS} layers`;
 
-  return h(
-    Panel,
-    { title: "Paint Layers", defaultOpen: true },
-    h(
+  return h(Panel, {
+    title: "Paint Layers",
+    defaultOpen: true,
+    children: h(
       "div",
       { className: cls.panel },
       h(
-        "button",
-        {
-          type: "button",
-          className: cls.create,
-          disabled: atCap,
-          title: atCap ? `Layer limit reached (${MAX_LAYERS})` : undefined,
-          onClick: add,
-        },
+        Button,
+        { full: true, disabled: atCap, title: atCap ? `Layer limit reached (${MAX_LAYERS})` : undefined, onClick: add },
         "+ Add Layer",
       ),
       h(
         "div",
         { className: cls.head },
-        h("span", { className: cls.hint }, status),
-        h(
-          "button",
-          { type: "button", className: cls.done, onClick: () => d.toggleArmed() },
-          armed ? "Done" : "Paint",
-        ),
+        h(Text, { size: "xs", tone: "muted", truncate: true, title: status, children: status }),
+        h(Button, { size: "sm", onClick: () => d.toggleArmed() }, armed ? "Done" : "Paint"),
       ),
       armed
         ? h(
             "div",
             { className: cls.brush },
-            h(ColourField, {
-              label: "Colour",
-              title: "The colour the brush paints",
-              hue: colourHue,
-              saturation: colourSaturation,
-              lightness: colourLightness,
-              onChange: (c) =>
-                d.setColourChannels({
-                  hue: c.hue,
-                  saturation: c.saturation ?? colourSaturation,
-                  lightness: c.lightness ?? colourLightness,
-                }),
-            }),
+            h(
+              "div",
+              { onClickCapture: noteFieldClick },
+              h(ColourField, {
+                label: "Colour",
+                title: "The colour the brush paints",
+                hue: colourHue,
+                saturation: colourSaturation,
+                lightness: colourLightness,
+                onChange: (c) =>
+                  d.setColourChannels({
+                    hue: c.hue,
+                    saturation: c.saturation ?? colourSaturation,
+                    lightness: c.lightness ?? colourLightness,
+                  }),
+                // A pick lands while the eyedropper still holds the canvas; the
+                // brush takes it back to paint on with the picked colour.
+                onCommit: () => {
+                  if (picking) a.develop.setCanvasTool(PAINT_TOOL);
+                },
+              }),
+            ),
             tipPicker(),
             brushSlider("Size", brushSize, 1, 8, (v) => d.setBrushSize(v), 50),
             pickedTip ? null : brushSlider("Feather", brushFeather, 0, 50, (v) => d.setBrushFeather(v)),
@@ -385,44 +303,33 @@ export function PaintPanel() {
             brushSlider("Flow", brushFlow, 1, 100, (v) => d.setBrushFlow(v)),
             pickedTip
               ? [
-                  brushSlider("Spacing", brushSpacing, 1, Math.round(tipDefaults.brushSpacing * 100), (v) => dynamics({ brushSpacing: v }), 200),
-                  brushSlider("Scatter", brushScatter, 0, Math.round(tipDefaults.brushScatter * 100), (v) => dynamics({ brushScatter: v }), 200),
+                  brushSlider("Spacing", brushSpacing, 1, Math.round(tipDefaults.brushSpacing * 100), (v) => dynamics({ brushSpacing: v }), TIP_SPREAD_MAX),
+                  brushSlider("Scatter", brushScatter, 0, Math.round(tipDefaults.brushScatter * 100), (v) => dynamics({ brushScatter: v }), TIP_SPREAD_MAX),
                   brushSlider("Count", brushCount, 1, tipDefaults.brushCount, (v) => dynamics({ brushCount: v }), 16, 1),
                   brushSlider("Size jitter", brushSizeJitter, 0, Math.round(tipDefaults.brushSizeJitter * 100), (v) => dynamics({ brushSizeJitter: v })),
                   brushSlider("Angle", brushAngle, -180, Math.round((tipDefaults.brushAngle * 180) / Math.PI), (v) => dynamics({ brushAngle: v }), 180, 180 / Math.PI),
                   brushSlider("Angle jitter", brushAngleJitter, 0, Math.round(tipDefaults.brushAngleJitter * 100), (v) => dynamics({ brushAngleJitter: v })),
-                  h(
-                    "label",
-                    { key: "Follow stroke", className: cls.erase },
-                    h("input", {
-                      type: "checkbox",
-                      checked: brushFollowStroke,
-                      onChange: (e: ChangeEvent<HTMLInputElement>) => dynamics({ brushFollowStroke: e.currentTarget.checked }),
-                      style: { accentColor: tokens.sliderFill },
-                    }),
-                    "Follow stroke",
-                  ),
+                  h(Toggle, {
+                    key: "Follow stroke",
+                    checked: brushFollowStroke,
+                    onChange: (v: boolean) => dynamics({ brushFollowStroke: v }),
+                    label: "Follow stroke",
+                  }),
                   brushSlider("Flow jitter", brushFlowJitter, 0, Math.round(tipDefaults.brushFlowJitter * 100), (v) => dynamics({ brushFlowJitter: v })),
                 ]
               : null,
-            h(
-              "label",
-              { className: cls.erase },
-              h("input", {
-                type: "checkbox",
-                checked: brushErase,
-                onChange: (e: ChangeEvent<HTMLInputElement>) => d.setBrushErase(e.currentTarget.checked),
-                style: { accentColor: tokens.sliderFill },
-              }),
-              "Erase",
-              h("span", { className: cls.muted }, "· Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow"),
-            ),
+            h(Toggle, {
+              checked: brushErase,
+              onChange: (v: boolean) => d.setBrushErase(v),
+              label: h("span", { title: "Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow" }, "Erase"),
+              ariaLabel: "Erase",
+            }),
           )
         : null,
       layers.length > 0
-        ? h("div", { className: cls.list }, topFirst.map(({ layer, slot }) => layerRow(layer, slot)))
+        ? h(List, { ariaLabel: "Paint layers", children: topFirst.map(({ layer, slot }) => layerRow(layer, slot)) })
         : null,
       active ? layerEditor(active) : null,
     ),
-  );
+  });
 }

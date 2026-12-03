@@ -12,13 +12,13 @@ photo's own edits, a **Develop ▸ Paint Layers** panel, and a canvas brush.
 
 | Control | Effect |
 | --- | --- |
-| Layers | Up to four, top layer first. Click a layer's name to paint on it; the switch shows or hides it; ↑ ↓ reorder; × deletes. |
-| Name, Blend mode, Opacity | The chosen layer's. The blend modes are Normal, Multiply, Screen, Overlay, Darken, Lighten, Colour Dodge, Colour Burn, Hard Light, Soft Light, Difference, Exclusion, Hue, Saturation, Colour and Luminosity. |
+| Layers | Up to four, top layer first. Click a layer's name to paint on it; double-click it or press F2 to rename it; the eye button shows or hides it; ↑ ↓ reorder; × deletes. |
+| Blend mode, Opacity, Reset | The chosen layer's; Reset puts them back to Normal and 100%. The blend modes are Normal, Multiply, Screen, Overlay, Darken, Lighten, Colour Dodge, Colour Burn, Hard Light, Soft Light, Difference, Exclusion, Hue, Saturation, Colour and Luminosity. |
 | Paint | Turns the brush on. The first stroke on a photo without layers adds one. |
-| Colour | The brush colour. Each stroke keeps the colour it was painted with. |
+| Colour | The brush colour. Each stroke keeps the colour it was painted with. The eyedropper takes a colour from the photo and goes back to the brush, as it does when you click it off or press Esc. |
 | Brush | Round, or any textured brush tip another extension has registered (fog, clouds, imported brushes), filed under the tip's group. Picking a tip loads the settings it was made for. With none registered, only Round shows. |
 | Size, Feather, Flow, Opacity, Erase | The brush settings. Feather is hidden for a textured tip, which has none. |
-| Spacing, Scatter, Count | For a textured tip: the gap between stamps and how far they land off the stroke (both as a share of the brush diameter), and how many are laid at each step. |
+| Spacing, Scatter, Count | For a textured tip: the gap between stamps and how far they land off the stroke (both as a share of the brush diameter, up to ten times it), and how many are laid at each step. |
 | Size jitter, Angle, Angle jitter, Follow stroke, Flow jitter | For a textured tip: how much each stamp shrinks at random, the tip's turn, how far it turns at random (100% is a full turn either way), whether it turns along the stroke, and how much each stamp thins at random. Double-click a slider to return it to the tip's own value. |
 | Clear layer | Removes the chosen layer's paint and keeps the layer. |
 
@@ -43,17 +43,19 @@ fetches per pixel) and composites them bottom to top:
 the blend modes as the W3C Compositing and Blending spec defines them. The
 photo is clamped to 0–1 only where a layer covers it, so unpainted pixels keep
 their full range.
+A photo with no visible layer leaves the stage out of Develop's live view, so
+it costs nothing there.
 
 ## Requirements
 
-Safelight 3.2.5 or later, for paint textures on extension stages (the `paint` texture kind) and the brush tip list. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
+Safelight 3.2.9 or later, for paint textures on extension stages (the `paint` texture kind), the brush tip list and its tip picker, and the kit's list rows. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
 
 ## Build
 
 ```sh
 npm install --legacy-peer-deps
 npm run build      # → dist/index.js
-npm test           # blend maths, layer model, brush and tip dabs, stage contract, fetch budget
+npm test           # blend maths, layer model, brush and tip dabs, panel, stage contract, fetch budget
 npm run test:gpu   # the stage on the real renderer (needs a Safelight checkout)
 ```
 

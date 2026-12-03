@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAB_SPACING,
-  dabDistance,
   hexToRgb,
-  lineDabs,
+  lineStroke,
   makeDab,
   resolveTip,
-  shouldStamp,
   stampSpacing,
   strokeDabs,
   type BrushState,
@@ -55,28 +52,17 @@ describe("makeDab", () => {
 });
 
 describe("spacing", () => {
-  it("measures distance in aspect-corrected UV so spacing is round on screen", () => {
-    expect(dabDistance({ x: 0, y: 0 }, { x: 0.1, y: 0 }, 2)).toBeCloseTo(0.2, 9);
-    expect(dabDistance({ x: 0, y: 0 }, { x: 0, y: 0.1 }, 2)).toBeCloseTo(0.1, 9);
+  it("leaves the round brush on core's spacing", () => {
+    expect(stampSpacing(brush)).toBeUndefined();
   });
 
-  it("stamps once the pointer has moved a quarter radius", () => {
-    expect(DAB_SPACING).toBe(0.25);
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: 0.019 }, brush, 1)).toBe(false);
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: 0.02 }, brush, 1)).toBe(true);
-  });
-
-  it("interpolates a straight line at that spacing as one stroke, excluding the start", () => {
-    const dabs = lineDabs({ x: 0.1, y: 0.5 }, { x: 0.2, y: 0.5 }, brush, RED, 1, false);
+  it("lays a round Shift+click line as one stroke on the steps it is given", () => {
+    const steps = [0.12, 0.14, 0.16, 0.18, 0.2].map((x) => ({ x, y: 0.5 }));
+    const dabs = lineStroke({ x: 0.1, y: 0.5 }, steps, brush, RED, 1, false);
     expect(dabs).toHaveLength(5);
-    expect(dabs[0].x).toBeCloseTo(0.12, 9);
-    expect(dabs[0].strokeStart).toBe(true);
+    expect(dabs[0]).toMatchObject({ x: 0.12, strokeStart: true });
     expect(dabs.slice(1).every((d) => d.strokeStart === undefined)).toBe(true);
-    expect(dabs[4]).toMatchObject({ x: 0.2, y: 0.5, radius: 0.08, color: [1, 0, 0] });
-  });
-
-  it("still stamps one dab for a click shorter than the spacing", () => {
-    expect(lineDabs({ x: 0.1, y: 0.5 }, { x: 0.101, y: 0.5 }, brush, RED, 1, false)).toHaveLength(1);
+    expect(dabs[4]).toEqual({ x: 0.2, y: 0.5, radius: 0.08, erase: false, feather: 0.5, opacity: 0.7, flow: 0.4, color: [1, 0, 0] });
   });
 });
 
@@ -120,11 +106,9 @@ describe("textured brush dabs", () => {
     expect("tip" in dabs[0]).toBe(false);
   });
 
-  it("spaces dabs by a fraction of the diameter", () => {
-    expect(stampSpacing(brush)).toBeCloseTo(0.02, 9);
-    expect(stampSpacing(tipped({ spacing: 0.5 }))).toBeCloseTo(0.08, 9);
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: 0.079 }, tipped({ spacing: 0.5 }), 1)).toBe(false);
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: 0.08 }, tipped({ spacing: 0.5 }), 1)).toBe(true);
+  it("gives core a tip's spacing, a share of the diameter, as a share of the radius", () => {
+    expect(stampSpacing(tipped({ spacing: 0.5 }))).toBeCloseTo(1, 9);
+    expect(stampSpacing(tipped({ spacing: 2.5 }))).toBeCloseTo(5, 9);
   });
 
   it("names the tip and starts the stroke on the first dab only, and angles every dab", () => {
@@ -191,8 +175,9 @@ describe("textured brush dabs", () => {
   });
 
   it("lays a Shift+click line with the same generator", () => {
-    const dabs = lineDabs({ x: 0.1, y: 0.5 }, { x: 0.3, y: 0.5 }, tipped({ count: 2 }), RED, 1, false, centre);
-    // 0.2 / 0.08 -> 3 steps, 2 dabs each.
+    const steps = [0.1 + 0.2 / 3, 0.1 + 0.4 / 3, 0.3].map((x) => ({ x, y: 0.5 }));
+    const dabs = lineStroke({ x: 0.1, y: 0.5 }, steps, tipped({ count: 2 }), RED, 1, false, centre);
+    // 3 steps, 2 dabs each.
     expect(dabs).toHaveLength(6);
     expect(dabs[0]).toMatchObject({ tip: "tb.fog", strokeStart: true });
     expect(dabs.filter((d) => d.strokeStart).length).toBe(1);
@@ -202,7 +187,8 @@ describe("textured brush dabs", () => {
   });
 
   it("turns a line's dabs along it when following the stroke", () => {
-    const dabs = lineDabs({ x: 0.1, y: 0.1 }, { x: 0.1, y: 0.5 }, tipped({ followStroke: true }), RED, 1, false, centre);
+    const steps = [0.3, 0.5].map((y) => ({ x: 0.1, y }));
+    const dabs = lineStroke({ x: 0.1, y: 0.1 }, steps, tipped({ followStroke: true }), RED, 1, false, centre);
     expect(dabs.every((d) => Math.abs((d.angle ?? 0) - Math.PI / 2) < 1e-9)).toBe(true);
   });
 });

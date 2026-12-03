@@ -1,13 +1,24 @@
 // The canvas tool held while the brush is on (PAINT_TOOL), so crop, masks and
 // heal never paint at the same time. It captures the pointer, maps it to source-UV
 // through api.develop's overlay helpers (framePoint, then toImage), stamps dabs
-// into the chosen layer at the masking panel's spacing, and commits one history
+// into the chosen layer where core's brush seam says (shouldStamp, lineDabs),
+// as Masking does, and commits one history
 // entry per stroke. It shows the official brush ring; Ctrl, Cmd or Space held
 // hands the pointer to the canvas's pan and zoom, which core does for a
 // zoomable tool.
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { hexToRgb, lineDabs, resolveTip, shouldStamp, strokeDabs, type BrushState, type Dab, type Point } from "./brush";
+import {
+  hexToRgb,
+  lineStroke,
+  makeDab,
+  resolveTip,
+  stampSpacing,
+  strokeDabs,
+  type BrushState,
+  type Dab,
+  type Point,
+} from "./brush";
 import { beginStroke, continueStroke, endStroke } from "./persistence";
 import { api, h } from "./runtime";
 import type { BrushSetting, CanvasTool } from "./safelight";
@@ -69,9 +80,17 @@ export function PaintOverlay() {
     e.currentTarget.setPointerCapture(e.pointerId);
     const brush = brushState(store().getState());
     const colour = hexToRgb(store().getState().color);
+    const from = lastPoint.current;
     const dabs: Dab[] =
-      e.shiftKey && lastPoint.current
-        ? lineDabs(lastPoint.current, p, brush, colour, aspect, e.altKey)
+      e.shiftKey && from
+        ? lineStroke(
+            from,
+            api().develop.brush.lineDabs(from, p, makeDab(p, brush, colour, e.altKey, false), aspect, stampSpacing(brush)),
+            brush,
+            colour,
+            aspect,
+            e.altKey,
+          )
         : strokeDabs(p, { x: 0, y: 0 }, brush, colour, aspect, e.altKey, true, Math.random);
     const layerId = beginStroke(store().getState().activeLayerId, dabs);
     store().getState().setActiveLayer(layerId);
@@ -89,7 +108,7 @@ export function PaintOverlay() {
     if (!s) return;
     const p = toImage(at.x, at.y);
     const brush = brushState(store().getState());
-    if (!shouldStamp(s.last, p, brush, aspect)) return;
+    if (!api().develop.brush.shouldStamp(s.last, p, brush.brushSize, aspect, stampSpacing(brush))) return;
     const heading = { x: p.x - s.last.x, y: p.y - s.last.y };
     continueStroke(
       s.layerId,

@@ -50,6 +50,10 @@ const dab = (x: number, radius: number, color: Rgb) => ({
 /** Covers the whole 4:1 frame. */
 const FULL = (color: Rgb) => [dab(0.5, 3, color)];
 
+/** The first `n` slots shown, as the panel writes a listed layer; an empty
+ *  slot's uniform default hides it. */
+const shown = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [paramKey("visible", i), true]));
+
 function frame(bag: Record<string, unknown> | null): Frame {
   return withRenderer({ stages: bag ? [STAGE] : [], pipeline: OPEN_PROBE }, (renderer) => {
     renderer.setImage(SOURCE);
@@ -128,6 +132,7 @@ describe("paint layers on the GPU", () => {
       const base = frame(null);
       const out = frame({
         [PARAM.layers]: [{ id: "a", name: "A", dabs: FULL(COLOUR) }],
+        ...shown(1),
         [paramKey("mode", 0)]: MODE[id],
         [paramKey("opacity", 0)]: 0.6,
       });
@@ -145,6 +150,7 @@ describe("paint layers on the GPU", () => {
         { id: "a", name: "A", dabs: FULL(COLOUR) },
         { id: "b", name: "B", dabs: FULL(grey) },
       ],
+      ...shown(2),
       [paramKey("mode", 0)]: MODE.normal,
       [paramKey("opacity", 0)]: 0.5,
       [paramKey("mode", 1)]: MODE.multiply,
@@ -164,6 +170,7 @@ describe("paint layers on the GPU", () => {
     // Radius 1.2 image heights at x 0.25 on a 4:1 frame reaches x 0.55.
     const out = frame({
       [PARAM.layers]: [{ id: "a", name: "A", dabs: [dab(0.25, 1.2, COLOUR)] }],
+      ...shown(1),
       [paramKey("mode", 0)]: MODE.multiply,
     });
     let overRange = 0;

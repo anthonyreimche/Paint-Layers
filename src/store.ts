@@ -2,7 +2,7 @@
 // brush colour and the brush's own settings. Not part of the photo's edit —
 // the layers themselves live in the paramBag (persistence.ts).
 
-import type { BrushTipSettings, StoreApi } from "./safelight";
+import type { AppStore, BrushTipSettings } from "./safelight";
 import { hslToHex } from "./brush";
 import { api } from "./runtime";
 
@@ -53,6 +53,21 @@ export function dynamicsOf(b: BrushTipSettings | undefined): BrushDynamics {
   };
 }
 
+const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** `patch` held to the ranges BrushTipSettings gives: a typed value or a tip's
+ *  own setting past them would lay thousands of dabs, or none. */
+export function clampDynamics(patch: Partial<BrushDynamics>): Partial<BrushDynamics> {
+  const out = { ...patch };
+  if (out.brushSpacing !== undefined) out.brushSpacing = within(out.brushSpacing, 0.01, 10);
+  if (out.brushScatter !== undefined) out.brushScatter = within(out.brushScatter, 0, 10);
+  if (out.brushCount !== undefined) out.brushCount = within(Math.round(out.brushCount), 1, 16);
+  if (out.brushSizeJitter !== undefined) out.brushSizeJitter = within(out.brushSizeJitter, 0, 1);
+  if (out.brushAngleJitter !== undefined) out.brushAngleJitter = within(out.brushAngleJitter, 0, 1);
+  if (out.brushFlowJitter !== undefined) out.brushFlowJitter = within(out.brushFlowJitter, 0, 1);
+  return out;
+}
+
 export interface PaintState extends BrushSettings, BrushDynamics {
   /** The chosen brush tip's id; null is the round brush. Kept while the
    *  extension that registers it is off. */
@@ -86,9 +101,9 @@ export interface PaintState extends BrushSettings, BrushDynamics {
   setBrushDynamics(patch: Partial<BrushDynamics>): void;
 }
 
-let instance: StoreApi<PaintState> | null = null;
+let instance: AppStore<PaintState> | null = null;
 
-export function initStore(): StoreApi<PaintState> {
+export function initStore(): AppStore<PaintState> {
   const { defaults: brush } = api().develop.brush;
   instance = api().stores.create<PaintState>((set) => ({
     armed: false,
@@ -121,13 +136,13 @@ export function initStore(): StoreApi<PaintState> {
     setBrushFlow: (brushFlow) => set({ brushFlow }),
     setBrushErase: (brushErase) => set({ brushErase }),
     setBrushPreview: (brushPreview) => set({ brushPreview }),
-    pickTip: (id, brush) => set(id === null ? { tip: null } : { tip: id, ...dynamicsOf(brush) }),
-    setBrushDynamics: (patch) => set(patch),
+    pickTip: (id, brush) => set(id === null ? { tip: null } : { tip: id, ...clampDynamics(dynamicsOf(brush)) }),
+    setBrushDynamics: (patch) => set(clampDynamics(patch)),
   }));
   return instance;
 }
 
-export function store(): StoreApi<PaintState> {
+export function store(): AppStore<PaintState> {
   if (!instance) throw new Error("[paint-layers] store used before activate()");
   return instance;
 }

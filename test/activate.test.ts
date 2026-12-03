@@ -13,29 +13,8 @@ import type {
   PanelContribution,
   ProcessingStageContribution,
   SafelightAPI,
-  StateCreator,
-  StoreApi,
 } from "../src/safelight";
-
-function fakeStore<T extends object>(init: StateCreator<T>): StoreApi<T> {
-  let state: T;
-  const listeners = new Set<(s: T, prev: T) => void>();
-  const set = (partial: Partial<T> | ((s: T) => Partial<T>)) => {
-    const prev = state;
-    state = { ...state, ...(typeof partial === "function" ? partial(state) : partial) };
-    for (const l of listeners) l(state, prev);
-  };
-  const get = () => state;
-  state = init(set, get);
-  const hook = ((selector?: (s: T) => unknown) => (selector ? selector(state) : state)) as StoreApi<T>;
-  hook.getState = get;
-  hook.setState = set;
-  hook.subscribe = (l) => {
-    listeners.add(l);
-    return () => void listeners.delete(l);
-  };
-  return hook;
-}
+import { fakeStore } from "./fake-store";
 
 // The official brush as the fake hands it out. The defaults differ from the old
 // hard-coded ones so a test sees where a setting started from.
@@ -77,7 +56,7 @@ function fakeApi(): { api: SafelightAPI; registered: Registered } {
     develop: {
       setCanvasTool: (t: CanvasTool | null) => void registered.tools.push(t),
       brush: { defaults: BRUSH_DEFAULTS, actions: Object.keys(BRUSH_STEPS), step: stepBrush },
-    } as Partial<SafelightAPI["develop"]>,
+    } as unknown as SafelightAPI["develop"],
   } as Partial<SafelightAPI> as SafelightAPI;
   return { api, registered };
 }

@@ -110,7 +110,7 @@ describe("readLayers", () => {
 });
 
 describe("layersPatch", () => {
-  it("writes the layer list and every slot's settings, defaults in the empty slots", () => {
+  it("writes the layer list and every slot's settings, the empty slots at rest and hidden", () => {
     const patch = layersPatch([layer("a", { mode: 9, opacity: 0.5 }), layer("b", { visible: false })]);
     expect(patch[PARAM.layers]).toEqual([
       { id: "a", name: "A", dabs: [dab(0.1)] },
@@ -118,7 +118,12 @@ describe("layersPatch", () => {
     ]);
     expect([0, 1, 2, 3].map((i) => patch[paramKey("mode", i)])).toEqual([9, 0, 0, 0]);
     expect([0, 1, 2, 3].map((i) => patch[paramKey("opacity", i)])).toEqual([0.5, 1, 1, 1]);
-    expect([0, 1, 2, 3].map((i) => patch[paramKey("visible", i)])).toEqual([true, false, true, true]);
+    expect([0, 1, 2, 3].map((i) => patch[paramKey("visible", i)])).toEqual([true, false, false, false]);
+  });
+
+  it("hides every slot for no layers", () => {
+    const patch = layersPatch([]);
+    expect([0, 1, 2, 3].map((i) => patch[paramKey("visible", i)])).toEqual([false, false, false, false]);
   });
 
   it("round-trips through readLayers", () => {
@@ -168,7 +173,7 @@ describe("layer operations", () => {
     const patch = layersPatch(left);
     expect([0, 1, 2].map((i) => patch[paramKey("mode", i)])).toEqual([2, 3, 0]);
     expect([0, 1, 2].map((i) => patch[paramKey("opacity", i)])).toEqual([1, 1, 1]);
-    expect([0, 1, 2].map((i) => patch[paramKey("visible", i)])).toEqual([false, true, true]);
+    expect([0, 1, 2].map((i) => patch[paramKey("visible", i)])).toEqual([false, true, false]);
   });
 
   it("updates one layer's fields", () => {

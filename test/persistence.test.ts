@@ -16,7 +16,7 @@ import {
 import { readLayers } from "../src/layers";
 import { initRuntime } from "../src/runtime";
 import { PARAM, paramKey } from "../src/stage";
-import type { DevelopStoreState, PaintDab, SafelightAPI } from "../src/safelight";
+import type { DevelopState, PaintDab, SafelightAPI } from "../src/safelight";
 
 const dab = (x: number): PaintDab => ({
   x,
@@ -45,7 +45,7 @@ beforeEach(() => {
           log.push("write");
         },
         commitEdit: async (label: string) => void log.push(`commit ${label}`),
-      }) as Partial<DevelopStoreState> as DevelopStoreState,
+      }) as Partial<DevelopState> as DevelopState,
   };
   initRuntime({ stores: { useDevelopStore: develop } } as Partial<SafelightAPI> as SafelightAPI);
 });
