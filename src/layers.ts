@@ -6,8 +6,7 @@
 // name and settings together.
 
 import type { PaintDab, PaintLayer } from "./safelight";
-import { BLEND_MODES } from "./blend";
-import { EMPTY_SLOT_VISIBLE, LAYER_DEFAULTS, MAX_LAYERS, PARAM, paramKey } from "./stage";
+import { EMPTY_SLOT_VISIBLE, LAYER_DEFAULTS, MAX_LAYERS, MODE_COUNT, PARAM, paramKey } from "./stage";
 
 export { MAX_LAYERS };
 
@@ -46,7 +45,7 @@ function isPaintDab(value: unknown): value is PaintDab {
 }
 
 function readMode(v: unknown): number {
-  return Number.isInteger(v) && finite(v) && v >= 0 && v < BLEND_MODES.length ? v : LAYER_DEFAULTS.mode;
+  return Number.isInteger(v) && finite(v) && v >= 0 && v < MODE_COUNT ? v : LAYER_DEFAULTS.mode;
 }
 
 function readOpacity(v: unknown): number {

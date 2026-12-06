@@ -3,7 +3,6 @@
 // list (top layer first, as it stacks), and the chosen layer's blend mode and
 // opacity.
 
-import { BLEND_MODES } from "./blend";
 import { MAX_LAYERS, readLayers, resolveActive, type Layer } from "./layers";
 import {
   addNewLayer,
@@ -19,8 +18,6 @@ import { cls } from "./styles";
 import { highlightLayer } from "./highlight";
 import { PAINT_TOOL } from "./Overlay";
 
-const MODE_OPTIONS = BLEND_MODES.map((m, i) => ({ value: String(i), label: m.label }));
-
 const NAME_LENGTH = 40;
 
 /** The most Spacing and Scatter take, in percent of the diameter: as far as a
@@ -31,7 +28,8 @@ export function PaintPanel() {
   const a = api();
   const { Panel, Slider } = a.components;
   const { Button, Select, ColourField, Text, Toggle, List, ListRow } = a.ui;
-  const { BrushTipPicker } = a.develop;
+  const { BrushTipPicker, blendModes } = a.develop;
+  const modeOptions = blendModes.map((m, i) => ({ value: String(i), label: m.label }));
   const dev = a.stores.useDevelopStore;
   const react = a.react;
 
@@ -113,7 +111,7 @@ export function PaintPanel() {
     return h(ListRow, {
       key: layer.id,
       label: name,
-      detail: BLEND_MODES[layer.mode]?.label ?? "Normal",
+      detail: blendModes[layer.mode]?.label ?? blendModes[0].label,
       title: "Paint on this layer; double-click to rename",
       selected: layer.id === active?.id,
       dimmed: !layer.visible,
@@ -177,7 +175,7 @@ export function PaintPanel() {
         ),
         h(Select, {
           value: String(layer.mode),
-          options: MODE_OPTIONS,
+          options: modeOptions,
           ariaLabel: "Blend mode",
           onChange: (v: string) => setLayer(layer.id, { mode: Number(v) }, "Paint Layer Blend Mode"),
         }),

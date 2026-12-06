@@ -39,8 +39,8 @@ the extension is back. The brush outline on the canvas stays a circle.
 Safelight bakes the layers into one texture per render, a tile per layer
 holding its colour and coverage. The stage reads the four tiles (four texture
 fetches per pixel) and composites them bottom to top:
-`c = mix(c, blend(mode, clamp(c, 0, 1), colour), coverage × opacity)`, with
-the blend modes as the W3C Compositing and Blending spec defines them. The
+`c = mix(c, slBlend(mode, clamp(c, 0, 1), colour), coverage × opacity)`, with
+Safelight's blend modes, as the W3C Compositing and Blending spec defines them. The
 photo is clamped to 0–1 only where a layer covers it, so unpainted pixels keep
 their full range.
 A photo with no visible layer leaves the stage out of Develop's live view, so
@@ -48,14 +48,14 @@ it costs nothing there.
 
 ## Requirements
 
-Safelight 3.2.9 or later, for paint textures on extension stages (the `paint` texture kind), the brush tip list and its tip picker, and the kit's list rows. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
+Safelight 3.2.10 or later, for its blend modes (`slBlend` and `api.develop.blendModes`), a tip's scatter, count and jitter (`api.develop.brush.tipDabs`), paint textures on extension stages (the `paint` texture kind), the brush tip list and its tip picker, and the kit's list rows. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
 
 ## Build
 
 ```sh
 npm install --legacy-peer-deps
 npm run build      # → dist/index.js
-npm test           # blend maths, layer model, brush and tip dabs, panel, stage contract, fetch budget
+npm test           # layer model, brush, overlay, panel, stage contract, fetch budget
 npm run test:gpu   # the stage on the real renderer (needs a Safelight checkout)
 ```
 

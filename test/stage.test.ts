@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BLEND_MODES } from "../src/blend";
 import { layersPatch, MAX_LAYERS, type Layer } from "../src/layers";
-import { buildStage, EXT_ID, HELPERS, INLINE_GLSL, PARAM, paramKey, STAGE_ID } from "../src/stage";
+import { buildStage, EXT_ID, HELPERS, INLINE_GLSL, MODE_COUNT, PARAM, paramKey, STAGE_ID } from "../src/stage";
 import type { ProcessingStageContribution } from "../src/safelight";
 import { inlineFetches } from "./fetch-budget";
 
@@ -122,20 +121,21 @@ describe("GLSL", () => {
   it("clamps the base only where a layer covers, and mixes by coverage times opacity", () => {
     expect(HELPERS).toContain("float a = paint.a * clamp(opacity, 0.0, 1.0);");
     expect(HELPERS).toContain("if (a <= 0.0) return c;");
-    expect(HELPERS).toContain("return mix(c, plBlend(mode, clamp(c, 0.0, 1.0), paint.rgb), a);");
+    expect(HELPERS).toContain("return mix(c, slBlend(mode, clamp(c, 0.0, 1.0), paint.rgb), a);");
     expect(INLINE_GLSL).not.toContain("clamp");
   });
 
-  it("branches on every blend mode the panel offers, Normal as the fallback", () => {
-    for (let m = 1; m < BLEND_MODES.length; m++) {
-      expect(HELPERS).toContain(`if (mode == ${m}) `);
+  // Layers painted before 1.3.0 store the mode numbers of the blend table
+  // Paint Layers kept itself, which is core's order (blend-modes.ts pins it):
+  // each layer's number reaches slBlend as stored, so they blend as they did.
+  it("blends with core's slBlend, each layer's stored mode number handed on as it is", () => {
+    expect(HELPERS).not.toMatch(/if \(mode == /);
+    for (const i of [0, 1, 2, 3]) expect(INLINE_GLSL).toContain(`mode${i}, opacity${i})`);
+    const stage = buildStage();
+    for (const i of [0, 1, 2, 3]) {
+      expect(stage.uniforms.find((u) => u.key === `mode${i}`)).toMatchObject({ glslType: "int", default: 0, range: { min: 0, max: MODE_COUNT - 1 } });
     }
-    expect(HELPERS).not.toContain(`if (mode == 0) `);
-    expect(HELPERS).not.toContain(`if (mode == ${BLEND_MODES.length}) `);
-  });
-
-  it("measures luminosity with the W3C weights", () => {
-    expect(HELPERS).toContain("dot(c, vec3(0.3, 0.59, 0.11))");
+    expect(MODE_COUNT).toBe(16);
   });
 
   it("names nothing that the host rewrites or provides", () => {

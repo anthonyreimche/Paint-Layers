@@ -51,6 +51,25 @@ const List: ComponentType<ListProps> = () => null;
 const ListRow: ComponentType<ListRowProps> = () => null;
 const BrushTipPicker: ComponentType<BrushTipPickerProps> = () => null;
 const Select = () => null;
+// Core's list (api.develop.blendModes), in its order.
+const BLEND_MODES = [
+  "Normal",
+  "Multiply",
+  "Screen",
+  "Overlay",
+  "Darken",
+  "Lighten",
+  "Colour Dodge",
+  "Colour Burn",
+  "Hard Light",
+  "Soft Light",
+  "Difference",
+  "Exclusion",
+  "Hue",
+  "Saturation",
+  "Colour",
+  "Luminosity",
+].map((label) => ({ id: label.toLowerCase(), label }));
 const ColourField: ComponentType<ColourFieldProps> = () => null;
 const Text: ComponentType<TextProps> = () => null;
 const Panel = () => null;
@@ -141,6 +160,7 @@ beforeEach(() => {
       usePickDragHeld: () => pickHeld,
       setCanvasTool: (tool: CanvasTool | null) => void tools.push(tool),
       BrushTipPicker,
+      blendModes: BLEND_MODES,
     },
   };
   // Only what the panel reads is stood in, so the shape is cast once here.
@@ -465,6 +485,14 @@ describe("layer list", () => {
     const [shade, glow] = rows(render());
     expect(shade.props).toMatchObject({ detail: "Overlay", selected: false, dimmed: true, visible: false });
     expect(glow.props).toMatchObject({ detail: "Normal", selected: true, dimmed: false, visible: true });
+  });
+
+  it("offers core's blend modes by their numbers, the numbers layers store", () => {
+    bag = two();
+    store().setState({ activeLayerId: "b" });
+    const [select] = render().filter((e) => e.type === Select);
+    expect(select.props.options).toEqual(BLEND_MODES.map((m, i) => ({ value: String(i), label: m.label })));
+    expect(select.props.value).toBe("3");
   });
 
   it("chooses a row's layer when it is clicked", () => {

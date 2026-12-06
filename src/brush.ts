@@ -1,34 +1,23 @@
 // The brush's pure stroke model: dabs are captured in source-UV with the brush
 // settings and colour frozen at paint time. Where they land along a stroke or
-// a Shift+click line is core's brush seam (api.develop.brush.shouldStamp and
-// lineDabs), the spacing Masking uses. The first dab of each stroke carries
-// `strokeStart`, so core caps every stroke's opacity on its own and stacks the
-// strokes.
-//
-// With a brush tip, each spacing step lays `count` dabs instead, scattered
-// across the stroke, shrunk, turned and thinned at random (an injected source,
-// so the maths is testable). The stroke's first dab names the tip; every dab
-// carries its angle.
+// a Shift+click line, and how a brush tip scatters, shrinks, turns and thins
+// them, is core's brush seam (api.develop.brush: shouldStamp, lineDabs,
+// tipSpacing, tipDabs). The first dab of each stroke carries `strokeStart`, so
+// core caps every stroke's opacity on its own and stacks the strokes, and
+// names the tip.
 
-import type { PaintDab } from "./safelight";
+import type { BrushTipSettings, PaintDab } from "./safelight";
 
 export interface Point {
   x: number;
   y: number;
 }
 
-/** A tip's dynamics as a stroke lays them: fractions of the diameter for
- *  `spacing` and `scatter`, 0 to 1 for the jitters, radians for `angle`. */
-export interface TipDynamics {
+/** A tip's dynamics as a stroke lays them, each one set: fractions of the
+ *  diameter for `spacing` and `scatter`, 0 to 1 for the jitters, radians for
+ *  `angle`. */
+export interface TipDynamics extends Required<BrushTipSettings> {
   id: string;
-  spacing: number;
-  scatter: number;
-  count: number;
-  sizeJitter: number;
-  angleJitter: number;
-  flowJitter: number;
-  angle: number;
-  followStroke: boolean;
 }
 
 /** Core's shared brush state (develop-store fields); `tip` is set when the
@@ -41,9 +30,6 @@ export interface BrushState {
   brushErase: boolean;
   tip?: TipDynamics;
 }
-
-/** A random source: a number in [0, 1). */
-export type Random = () => number;
 
 /** The stored tip settings a stroke reads. */
 export interface StoredTip {
@@ -76,9 +62,6 @@ export function resolveTip(s: StoredTip, registeredIds: readonly string[]): TipD
   };
 }
 
-/** Smallest a jittered dab gets, as a fraction of the brush radius. */
-const MIN_RADIUS_FRACTION = 0.02;
-
 export type Colour = [number, number, number];
 
 export interface Dab extends PaintDab {
@@ -86,88 +69,33 @@ export interface Dab extends PaintDab {
   flow: number;
 }
 
-export function makeDab(
-  p: Point,
-  brush: BrushState,
-  colour: Readonly<Colour>,
-  altKey: boolean,
-  strokeStart: boolean,
-): Dab {
+/** A dab without its place, as core's lineDabs takes it: the brush and colour
+ *  at paint time, and the tip's id when the brush stamps one. */
+export type DabStyle = Omit<Dab, "x" | "y" | "strokeStart">;
+
+export function dabStyle(brush: BrushState, colour: Readonly<Colour>, altKey: boolean): DabStyle {
   return {
-    x: p.x,
-    y: p.y,
     radius: brush.brushSize,
     erase: altKey || brush.brushErase,
     feather: brush.brushFeather,
     opacity: brush.brushOpacity,
     flow: brush.brushFlow,
     color: [colour[0], colour[1], colour[2]],
-    ...(strokeStart ? { strokeStart: true } : {}),
+    ...(brush.tip ? { tip: brush.tip.id } : {}),
   };
 }
 
-/** The gap between stamps as a share of the radius, for core's shouldStamp
- *  and lineDabs. A tip's spacing is a share of the diameter; undefined keeps
- *  the round brush on core's own spacing. */
-export function stampSpacing(brush: BrushState): number | undefined {
-  return brush.tip ? brush.tip.spacing * 2 : undefined;
-}
-
-/** The dabs of one spacing step at `p`. `direction` is the stroke's UV
- *  movement into `p` (zero-length on a stroke's first dab). The round brush
- *  lays one plain dab and draws no random numbers. */
-export function strokeDabs(
-  p: Point,
-  direction: Point,
-  brush: BrushState,
-  colour: Readonly<Colour>,
-  aspect: number,
-  altKey: boolean,
-  strokeStart: boolean,
-  random: Random,
-): Dab[] {
-  const tip = brush.tip;
-  if (!tip) return [makeDab(p, brush, colour, altKey, strokeStart)];
-  const dx = direction.x * aspect;
-  const dy = direction.y;
-  const length = Math.hypot(dx, dy);
-  const ux = length > 0 ? dx / length : 1;
-  const uy = length > 0 ? dy / length : 0;
-  const heading = Math.atan2(uy, ux);
-  const diameter = brush.brushSize * 2;
-  const dabs: Dab[] = [];
-  for (let i = 0; i < tip.count; i++) {
-    const across = tip.scatter * diameter * (2 * random() - 1);
-    const sizeR = random();
-    const angleR = random();
-    const flowR = random();
-    const first = strokeStart && i === 0;
-    const dab = makeDab({ x: p.x + (-uy * across) / aspect, y: p.y + ux * across }, brush, colour, altKey, first);
-    dab.radius = Math.max(brush.brushSize * MIN_RADIUS_FRACTION, brush.brushSize * (1 - tip.sizeJitter * sizeR));
-    dab.flow = brush.brushFlow * (1 - tip.flowJitter * flowR);
-    dab.angle = tip.angle + (tip.followStroke ? heading : 0) + tip.angleJitter * Math.PI * (2 * angleR - 1);
-    if (first) dab.tip = tip.id;
-    dabs.push(dab);
-  }
-  return dabs;
-}
-
-/** A Shift+click line from `from`: the brush's dabs at each of `steps`, the
- *  points core's lineDabs lays, turned along the line. */
-export function lineStroke(
-  from: Point,
-  steps: readonly Point[],
-  brush: BrushState,
-  colour: Readonly<Colour>,
-  aspect: number,
-  altKey: boolean,
-  random: Random = Math.random,
-): Dab[] {
-  const to = steps[steps.length - 1] ?? from;
-  const direction = { x: to.x - from.x, y: to.y - from.y };
-  return steps.flatMap((p, i) =>
-    strokeDabs({ x: p.x, y: p.y }, direction, brush, colour, aspect, altKey, i === 0, random),
-  );
+/** A dab of `style` at `p`. Only a stroke's first dab names the tip; the
+ *  stroke's other dabs take it from that one. */
+export function makeDab(p: Point, style: DabStyle, strokeStart: boolean): Dab {
+  const { tip, ...rest } = style;
+  return {
+    x: p.x,
+    y: p.y,
+    ...rest,
+    color: [style.color[0], style.color[1], style.color[2]],
+    ...(strokeStart ? { strokeStart: true, ...(tip === undefined ? {} : { tip }) } : {}),
+  };
 }
 
 /** A colour input's "#rrggbb" as display-encoded sRGB, 0 to 1; white for

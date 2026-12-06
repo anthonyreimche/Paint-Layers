@@ -2,23 +2,13 @@
 // heal never paint at the same time. It captures the pointer, maps it to source-UV
 // through api.develop's overlay helpers (framePoint, then toImage), stamps dabs
 // into the chosen layer where core's brush seam says (shouldStamp, lineDabs),
-// as Masking does, and commits one history
-// entry per stroke. It shows the official brush ring; Ctrl, Cmd or Space held
+// as Masking does, with a tip's own spacing, scatter, count and jitter
+// (tipSpacing, tipDabs), and commits one history entry per stroke. It shows the official brush ring; Ctrl, Cmd or Space held
 // hands the pointer to the canvas's pan and zoom, which core does for a
 // zoomable tool.
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import {
-  hexToRgb,
-  lineStroke,
-  makeDab,
-  resolveTip,
-  stampSpacing,
-  strokeDabs,
-  type BrushState,
-  type Dab,
-  type Point,
-} from "./brush";
+import { dabStyle, hexToRgb, makeDab, resolveTip, type BrushState, type Dab, type Point } from "./brush";
 import { beginStroke, continueStroke, endStroke } from "./persistence";
 import { api, h } from "./runtime";
 import type { BrushSetting, CanvasTool } from "./safelight";
@@ -79,19 +69,15 @@ export function PaintOverlay() {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const brush = brushState(store().getState());
-    const colour = hexToRgb(store().getState().color);
+    const style = dabStyle(brush, hexToRgb(store().getState().color), e.altKey);
+    const seam = api().develop.brush;
     const from = lastPoint.current;
     const dabs: Dab[] =
       e.shiftKey && from
-        ? lineStroke(
-            from,
-            api().develop.brush.lineDabs(from, p, makeDab(p, brush, colour, e.altKey, false), aspect, stampSpacing(brush)),
-            brush,
-            colour,
-            aspect,
-            e.altKey,
-          )
-        : strokeDabs(p, { x: 0, y: 0 }, brush, colour, aspect, e.altKey, true, Math.random);
+        ? seam
+            .lineDabs(from, p, style, aspect, seam.tipSpacing(brush.tip))
+            .flatMap((d) => seam.tipDabs(d, brush.tip, { x: p.x - from.x, y: p.y - from.y }, aspect, Math.random))
+        : seam.tipDabs(makeDab(p, style, true), brush.tip, { x: 0, y: 0 }, aspect, Math.random);
     const layerId = beginStroke(store().getState().activeLayerId, dabs);
     store().getState().setActiveLayer(layerId);
     lastPoint.current = p;
@@ -108,12 +94,11 @@ export function PaintOverlay() {
     if (!s) return;
     const p = toImage(at.x, at.y);
     const brush = brushState(store().getState());
-    if (!api().develop.brush.shouldStamp(s.last, p, brush.brushSize, aspect, stampSpacing(brush))) return;
+    const seam = api().develop.brush;
+    if (!seam.shouldStamp(s.last, p, brush.brushSize, aspect, seam.tipSpacing(brush.tip))) return;
     const heading = { x: p.x - s.last.x, y: p.y - s.last.y };
-    continueStroke(
-      s.layerId,
-      strokeDabs(p, heading, brush, hexToRgb(store().getState().color), aspect, e.altKey, false, Math.random),
-    );
+    const dab = makeDab(p, dabStyle(brush, hexToRgb(store().getState().color), e.altKey), false);
+    continueStroke(s.layerId, seam.tipDabs(dab, brush.tip, heading, aspect, Math.random));
     s.last = p;
     lastPoint.current = p;
   };

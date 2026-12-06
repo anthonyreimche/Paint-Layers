@@ -1,7 +1,8 @@
 // The stage on the real renderer (run via `npm run test:gpu`): it compiles with
 // core's paint texture, an unpainted photo is a bit-exact no-op, a painted
-// layer composites as the CPU mirror (blend.ts) says for several modes, layers
-// stack bottom to top, and pixels no layer covers keep their full range.
+// layer composites as core's CPU reference of its blend modes says for every
+// mode, by the mode numbers layers painted before 1.3.0 stored, layers stack
+// bottom to top, and pixels no layer covers keep their full range.
 //
 // Read at "pre-output" in the perceptual space: float32 `c` as every stage
 // left it, sign and headroom intact, so the base frame (no stage) is the `c`
@@ -9,7 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { buildStage, PARAM, paramKey } from "@paint/stage";
-import { compositeLayer, compositeLayers, MODE, type BlendModeId, type Rgb } from "@paint/blend";
+import { MODE, blend, type BlendModeId, type Rgb } from "@/rendering/blend-modes";
 import { CURRENT_PROCESS_VERSION } from "@/catalog/types";
 import {
   OPEN_PROBE,
@@ -19,6 +20,38 @@ import {
   rendererBuildError,
   withRenderer,
 } from "@/rendering/webgl/webgl.test-support";
+
+/** The mode numbers Paint Layers 1.2.1 stored, from its own blend table:
+ *  core's numbering must keep each one's meaning. */
+const STORED: Readonly<Record<BlendModeId, number>> = {
+  normal: 0,
+  multiply: 1,
+  screen: 2,
+  overlay: 3,
+  darken: 4,
+  lighten: 5,
+  colorDodge: 6,
+  colorBurn: 7,
+  hardLight: 8,
+  softLight: 9,
+  difference: 10,
+  exclusion: 11,
+  hue: 12,
+  saturation: 13,
+  color: 14,
+  luminosity: 15,
+};
+
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** One layer over `c`, as the stage's plComposite lays it: the blend sees `c`
+ *  clamped to 0–1, mixed in by coverage times opacity. */
+function compositeLayer(c: Rgb, paint: readonly [number, number, number, number], mode: number, opacity: number): Rgb {
+  const a = paint[3] * clamp01(opacity);
+  if (a <= 0) return c;
+  const b = blend(mode, [clamp01(c[0]), clamp01(c[1]), clamp01(c[2])], [paint[0], paint[1], paint[2]]);
+  return [c[0] + (b[0] - c[0]) * a, c[1] + (b[1] - c[1]) * a, c[2] + (b[2] - c[2]) * a];
+}
 
 const W = 64;
 const H = 16;
@@ -113,30 +146,20 @@ describe("paint layers on the GPU", () => {
     expect(hidden.data).toEqual(frame(null).data);
   });
 
-  const modes: BlendModeId[] = [
-    "normal",
-    "multiply",
-    "screen",
-    "overlay",
-    "colorDodge",
-    "colorBurn",
-    "softLight",
-    "difference",
-    "hue",
-    "saturation",
-    "color",
-    "luminosity",
-  ];
-  for (const id of modes) {
-    it(`composites a ${id} layer at 60 % as the CPU mirror does`, () => {
+  it("numbers the modes as layers painted before 1.3.0 stored them", () => {
+    for (const [id, n] of Object.entries(STORED)) expect(MODE[id as BlendModeId], id).toBe(n);
+  });
+
+  for (const id of Object.keys(STORED) as BlendModeId[]) {
+    it(`composites a ${id} layer at 60 % as core's reference does`, () => {
       const base = frame(null);
       const out = frame({
         [PARAM.layers]: [{ id: "a", name: "A", dabs: FULL(COLOUR) }],
         ...shown(1),
-        [paramKey("mode", 0)]: MODE[id],
+        [paramKey("mode", 0)]: STORED[id],
         [paramKey("opacity", 0)]: 0.6,
       });
-      const err = worst(out, base, (c) => compositeLayer(c, [...COLOUR, 1], MODE[id], 0.6));
+      const err = worst(out, base, (c) => compositeLayer(c, [...COLOUR, 1], STORED[id], 0.6));
       console.log(`[paint-gpu] ${id}: max error ${err.toExponential(2)}`);
       expect(err).toBeLessThan(5e-3);
     });
@@ -156,10 +179,7 @@ describe("paint layers on the GPU", () => {
       [paramKey("mode", 1)]: MODE.multiply,
     });
     const err = worst(out, base, (c) =>
-      compositeLayers(c, [
-        { color: COLOUR, coverage: 1, mode: MODE.normal, opacity: 0.5, visible: true },
-        { color: grey, coverage: 1, mode: MODE.multiply, opacity: 1, visible: true },
-      ]),
+      compositeLayer(compositeLayer(c, [...COLOUR, 1], MODE.normal, 0.5), [...grey, 1], MODE.multiply, 1),
     );
     console.log(`[paint-gpu] two layers: max error ${err.toExponential(2)}`);
     expect(err).toBeLessThan(5e-3);
