@@ -12,7 +12,7 @@
 // `mode0`…`visible3`, `highlight` and `highlightStrength` only as those, and the helpers' names carry a `pl`
 // prefix that no engine helper uses.
 
-import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
+import type { BlendModeInfo, ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
 export const EXT_ID = "paint-layers";
 export const STAGE_ID = `${EXT_ID}.composite`;
@@ -61,13 +61,14 @@ const HIGHLIGHT_UNIFORMS: UniformDeclaration[] = [
 
 const SLOTS = Array.from({ length: MAX_LAYERS }, (_, i) => i);
 
-const slotUniforms = (i: number): UniformDeclaration[] => [
+const slotUniforms = (i: number, blendModes: readonly BlendModeInfo[]): UniformDeclaration[] => [
   {
     key: `mode${i}`,
     glslType: "int",
     default: LAYER_DEFAULTS.mode,
     range: { min: 0, max: MODE_COUNT - 1, step: 1 },
     label: `Layer ${i + 1} blend mode`,
+    display: { options: blendModes.map((m) => m.label) },
   },
   {
     key: `opacity${i}`,
@@ -75,6 +76,7 @@ const slotUniforms = (i: number): UniformDeclaration[] => [
     default: LAYER_DEFAULTS.opacity,
     range: { min: 0, max: 1 },
     label: `Layer ${i + 1} opacity`,
+    display: { scale: 100, unit: "%", decimals: 0 },
   },
   { key: `visible${i}`, glslType: "bool", default: EMPTY_SLOT_VISIBLE, label: `Layer ${i + 1} visible` },
 ];
@@ -93,14 +95,14 @@ export const INLINE_GLSL = [
   `if (highlight >= 0) c = mix(c, vec3(${hr}, ${hg}, ${hb}), layers(highlight, srcUv).a * highlightStrength);`,
 ].join("\n");
 
-export function buildStage(): ProcessingStageContribution {
+export function buildStage(blendModes: readonly BlendModeInfo[]): ProcessingStageContribution {
   return {
     id: STAGE_ID,
     name: "Paint Layers",
     phase: "effects",
     presetScope: "per-image",
     space: { encoding: "perceptual" },
-    uniforms: [...SLOTS.flatMap(slotUniforms), ...HIGHLIGHT_UNIFORMS],
+    uniforms: [...SLOTS.flatMap((i) => slotUniforms(i, blendModes)), ...HIGHLIGHT_UNIFORMS],
     textures: [{ key: "layers", kind: "paint" }],
     helpers: HELPERS,
     glsl: INLINE_GLSL,

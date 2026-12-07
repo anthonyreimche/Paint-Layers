@@ -104,10 +104,11 @@ export function PaintOverlay() {
   };
 
   const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!stroke.current) return;
+    const ended = stroke.current;
+    if (!ended) return;
     stroke.current = null;
     e.currentTarget.releasePointerCapture(e.pointerId);
-    void endStroke();
+    void endStroke(ended.layerId);
   };
 
   if (!visible) return null;

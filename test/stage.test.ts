@@ -4,8 +4,14 @@ import { buildStage, EXT_ID, HELPERS, INLINE_GLSL, MODE_COUNT, PARAM, paramKey, 
 import type { ProcessingStageContribution } from "../src/safelight";
 import { inlineFetches } from "./fetch-budget";
 
+const MODES: Parameters<typeof buildStage>[0] = [
+  { id: "normal", label: "Normal" },
+  { id: "multiply", label: "Multiply" },
+  { id: "screen", label: "Screen" },
+];
+
 describe("stage contract", () => {
-  const stage = buildStage();
+  const stage = buildStage(MODES);
 
   it("runs among the effects, per image, under the extension id", () => {
     expect(EXT_ID).toBe("paint-layers");
@@ -59,7 +65,7 @@ function dormant(stage: ProcessingStageContribution, bag: Record<string, unknown
 }
 
 describe("dormancy", () => {
-  const stage = buildStage();
+  const stage = buildStage(MODES);
   const painted = (over: Partial<Layer> = {}): Layer => ({
     id: "a",
     name: "A",
@@ -131,7 +137,7 @@ describe("GLSL", () => {
   it("blends with core's slBlend, each layer's stored mode number handed on as it is", () => {
     expect(HELPERS).not.toMatch(/if \(mode == /);
     for (const i of [0, 1, 2, 3]) expect(INLINE_GLSL).toContain(`mode${i}, opacity${i})`);
-    const stage = buildStage();
+    const stage = buildStage(MODES);
     for (const i of [0, 1, 2, 3]) {
       expect(stage.uniforms.find((u) => u.key === `mode${i}`)).toMatchObject({ glslType: "int", default: 0, range: { min: 0, max: MODE_COUNT - 1 } });
     }
@@ -156,9 +162,25 @@ describe("GLSL", () => {
 
 describe("GPU cost", () => {
   it("fetches each layer's tile once per pixel, and the hovered layer's while one is tinted", () => {
-    expect(inlineFetches(buildStage())).toBe(5);
+    expect(inlineFetches(buildStage(MODES))).toBe(5);
     const tinted = INLINE_GLSL.split("\n").filter((line) => line.includes("layers(highlight"));
     expect(tinted).toHaveLength(1);
     expect(tinted[0].startsWith("if (highlight >= 0)")).toBe(true);
+  });
+});
+
+describe("how each layer's values read in History", () => {
+  const stage = buildStage(MODES);
+
+  it("names the blend modes as core's list does, for every slot", () => {
+    for (const i of [0, 1, 2, 3]) {
+      expect(stage.uniforms.find((u) => u.key === `mode${i}`)?.display).toEqual({ options: ["Normal", "Multiply", "Screen"] });
+    }
+  });
+
+  it("shows each opacity as the slider does, a percentage", () => {
+    for (const i of [0, 1, 2, 3]) {
+      expect(stage.uniforms.find((u) => u.key === `opacity${i}`)?.display).toEqual({ scale: 100, unit: "%", decimals: 0 });
+    }
   });
 });

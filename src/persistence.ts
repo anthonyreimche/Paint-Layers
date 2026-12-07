@@ -35,10 +35,12 @@ function write(layers: readonly Layer[]): void {
   develop().setDynParams(layersPatch(layers));
 }
 
-function commit(layers: readonly Layer[], label: string): void {
+function commit(layers: readonly Layer[], label: string, detail: string): void {
   write(layers);
-  void develop().commitEdit(label);
+  void develop().commitEdit(label, { detail });
 }
+
+const nameOf = (layers: readonly Layer[], id: string): string => layers.find((l) => l.id === id)?.name ?? "";
 
 /** Starts a stroke on the chosen layer (the top one when it is gone, a new one
  *  on a photo without layers) and returns the layer painted. */
@@ -59,8 +61,8 @@ export function continueStroke(layerId: string, dabs: readonly PaintDab[]): void
   develop().setDynParams({ [PARAM.layers]: storedLayers(appendToLayer(current(), layerId, dabs)) });
 }
 
-export function endStroke(): Promise<void> {
-  return develop().commitEdit("Paint Stroke");
+export function endStroke(layerId: string): Promise<void> {
+  return develop().commitEdit("Paint Stroke", { detail: nameOf(current(), layerId) });
 }
 
 /** Adds an empty layer on top; null when all four slots are taken. */
@@ -69,37 +71,46 @@ export function addNewLayer(): string | null {
   const id = newLayerId();
   const next = addLayer(layers, id);
   if (next === layers) return null;
-  commit(next, "Add Paint Layer");
+  commit(next, "Add Paint Layer", nameOf(next, id));
   return id;
 }
 
 export function removeLayer(id: string): void {
-  commit(deleteLayer(current(), id), "Delete Paint Layer");
+  const layers = current();
+  commit(deleteLayer(layers, id), "Delete Paint Layer", nameOf(layers, id));
 }
 
 export function shiftLayer(id: string, delta: 1 | -1): void {
   const layers = current();
   const next = moveLayer(layers, id, delta);
-  if (next !== layers) commit(next, "Move Paint Layer");
+  if (next !== layers) commit(next, "Move Paint Layer", nameOf(next, id));
 }
 
-/** Changes a layer's fields: committed under `label`, or written live for a
- *  drag that commits on release (commitDrag). */
-export function setLayer(id: string, patch: LayerPatch, label?: string): void {
+/** Changes a layer's fields: committed under `label`, with the layer's name
+ *  and `note` (what it changed to) as the step's detail, or written live for
+ *  a drag that commits on release (commitDrag). */
+export function setLayer(id: string, patch: LayerPatch, label?: string, note?: string): void {
   const next = updateLayer(current(), id, patch);
-  if (label) commit(next, label);
-  else write(next);
+  if (!label) {
+    write(next);
+    return;
+  }
+  const name = nameOf(next, id);
+  commit(next, label, note ? `${name}: ${note}` : name);
 }
 
-export function commitDrag(label: string): void {
-  void develop().commitEdit(label);
+/** Ends an opacity drag on layer `id`. */
+export function commitDrag(label: string, id: string): void {
+  const layer = current().find((l) => l.id === id);
+  void develop().commitEdit(label, { detail: layer ? `${layer.name}: ${Math.round(layer.opacity * 100)}%` : undefined });
 }
 
 export function clearLayer(id: string): void {
-  commit(updateLayer(current(), id, { dabs: [] }), "Clear Paint Layer");
+  const next = updateLayer(current(), id, { dabs: [] });
+  commit(next, "Clear Paint Layer", nameOf(next, id));
 }
 
 export async function resetAll(): Promise<void> {
   write([]);
-  await develop().commitEdit("Reset Paint Layers");
+  await develop().commitEdit("Reset Paint Layers", { detail: "All settings" });
 }

@@ -54,6 +54,7 @@ function fakeApi(): { api: SafelightAPI; registered: Registered } {
     ui: { tokens: {}, ColourField: () => null } as unknown as SafelightAPI["ui"],
     stores: { create: fakeStore },
     develop: {
+      blendModes: [{ id: "normal", label: "Normal" }],
       setCanvasTool: (t: CanvasTool | null) => void registered.tools.push(t),
       brush: { defaults: BRUSH_DEFAULTS, actions: Object.keys(BRUSH_STEPS), step: stepBrush },
     } as unknown as SafelightAPI["develop"],

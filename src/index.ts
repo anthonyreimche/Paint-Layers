@@ -22,7 +22,7 @@ export function activate(host: SafelightAPI): void {
   initRuntime(host);
   initStore();
   host.registerStylesheet({ id: STYLESHEET_ID, css: paintLayersCss(host.ui.tokens) });
-  host.registerProcessingStage(buildStage());
+  host.registerProcessingStage(buildStage(host.develop.blendModes));
 
   // The brush on holds the canvas; off lets it go.
   unfollow = store().subscribe((s, prev) => {

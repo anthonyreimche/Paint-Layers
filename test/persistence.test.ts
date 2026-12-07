@@ -6,6 +6,7 @@ import {
   addNewLayer,
   beginStroke,
   clearLayer,
+  commitDrag,
   continueStroke,
   endStroke,
   removeLayer,
@@ -31,10 +32,12 @@ const dab = (x: number): PaintDab => ({
 
 let bag: Record<string, unknown>;
 let log: string[];
+let details: (string | undefined)[];
 
 beforeEach(() => {
   bag = {};
   log = [];
+  details = [];
   // Only the bag and its two writers are exercised, hence the partial casts.
   const develop = {
     getState: () =>
@@ -44,7 +47,7 @@ beforeEach(() => {
           bag = { ...bag, ...patch };
           log.push("write");
         },
-        commitEdit: async (label: string) => void log.push(`commit ${label}`),
+        commitEdit: async (label: string, options?: { detail?: string }) => void (log.push(`commit ${label}`), details.push(options?.detail)),
       }) as Partial<DevelopState> as DevelopState,
   };
   initRuntime({ stores: { useDevelopStore: develop } } as Partial<SafelightAPI> as SafelightAPI);
@@ -56,8 +59,9 @@ describe("painting", () => {
     continueStroke(id, [dab(0.2)]);
     continueStroke(id, [dab(0.3)]);
     expect(log).toEqual(["write", "write", "write"]);
-    await endStroke();
+    await endStroke(id);
     expect(log).toEqual(["write", "write", "write", "commit Paint Stroke"]);
+    expect(details).toEqual(["Layer 1"]);
     const layers = readLayers(bag);
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe(id);
@@ -137,5 +141,22 @@ describe("layer edits", () => {
     await resetAll();
     expect(bag[PARAM.layers]).toEqual([]);
     expect(log[log.length - 1]).toBe("commit Reset Paint Layers");
+  });
+});
+
+describe("what each step says it did", () => {
+  it("names the layer an edit was made to, and what changed on it", async () => {
+    const a = addNewLayer();
+    const b = addNewLayer();
+    if (!a || !b) throw new Error("no layer");
+    setLayer(a, { mode: 3 }, "Paint Layer Blend Mode", "Overlay");
+    setLayer(b, { visible: false }, "Hide Paint Layer");
+    setLayer(b, { name: "Glow" }, "Rename Paint Layer");
+    setLayer(a, { opacity: 0.4 });
+    commitDrag("Paint Layer Opacity", a);
+    shiftLayer(a, 1);
+    clearLayer(b);
+    removeLayer(a);
+    expect(details).toEqual(["Layer 1", "Layer 2", "Layer 1: Overlay", "Layer 2", "Glow", "Layer 1: 40%", "Layer 1", "Glow", "Layer 1"]);
   });
 });

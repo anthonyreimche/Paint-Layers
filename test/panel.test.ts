@@ -79,6 +79,7 @@ let bag: Record<string, unknown>;
 let tips: BrushTipContribution[];
 let queued: unknown[];
 let committed: string[];
+let details: (string | undefined)[];
 let hovered: unknown[];
 let effects: (() => unknown)[];
 let canvasHeld: boolean;
@@ -102,6 +103,7 @@ beforeEach(() => {
   tips = [];
   queued = [];
   committed = [];
+  details = [];
   hovered = [];
   effects = [];
   canvasHeld = true;
@@ -117,7 +119,7 @@ beforeEach(() => {
     setDynParams: (patch: Record<string, unknown>) => {
       bag = { ...bag, ...patch };
     },
-    commitEdit: async (label: string) => void committed.push(label),
+    commitEdit: async (label: string, options?: { detail?: string }) => void (committed.push(label), details.push(options?.detail)),
   };
   const useDevelopStore = Object.assign(
     <U>(selector: (s: { paramBag: Record<string, unknown> }) => U) => selector({ paramBag: bag }),
@@ -507,6 +509,7 @@ describe("layer list", () => {
     const [shade] = rows(render());
     (shade.props.onToggleVisible as () => void)();
     expect(committed).toEqual(["Show Paint Layer"]);
+    expect(details).toEqual(["Shade"]);
     expect(rows(render())[0].props.visible).toBe(true);
   });
 

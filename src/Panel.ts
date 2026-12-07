@@ -168,7 +168,7 @@ export function PaintPanel() {
               variant: "ghost",
               size: "sm",
               title: "Reset this layer's blend mode and opacity",
-              onClick: () => setLayer(layer.id, { mode: 0, opacity: 1 }, "Reset Paint Layer"),
+              onClick: () => setLayer(layer.id, { mode: 0, opacity: 1 }, "Reset Paint Layer", `${blendModes[0].label} · 100%`),
             },
             "Reset",
           ),
@@ -177,7 +177,7 @@ export function PaintPanel() {
           value: String(layer.mode),
           options: modeOptions,
           ariaLabel: "Blend mode",
-          onChange: (v: string) => setLayer(layer.id, { mode: Number(v) }, "Paint Layer Blend Mode"),
+          onChange: (v: string) => setLayer(layer.id, { mode: Number(v) }, "Paint Layer Blend Mode", blendModes[Number(v)]?.label),
         }),
         h(Slider, {
           label: "Opacity",
@@ -187,7 +187,7 @@ export function PaintPanel() {
           step: 1,
           defaultValue: 100,
           onChange: (v: number) => setLayer(layer.id, { opacity: v / 100 }),
-          onCommit: () => commitDrag("Paint Layer Opacity"),
+          onCommit: () => commitDrag("Paint Layer Opacity", layer.id),
         }),
         h(
           Button,
