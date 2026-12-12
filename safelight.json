@@ -1,12 +1,15 @@
 {
   "id": "paint-layers",
   "name": "Paint Layers",
-  "version": "1.3.0",
-  "minAppVersion": "3.2.10",
+  "version": "1.4.0",
+  "minAppVersion": "3.2.11",
   "description": "Paint brush strokes in any colour onto up to four layers over the photo, each with its own blend mode (Overlay, Soft Light, Multiply, Screen, Colour and more) and opacity. Paints with the round brush or with any textured brush tip another extension offers, with spacing, scatter, count and jitter controls.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "categories": ["Develop", "Color"],
   "keywords": ["safelight-extension", "paint", "brush", "brush tip", "texture", "layers", "blend mode", "dodge", "burn", "colour"],
-  "license": "MIT"
+  "license": "MIT",
+  "languages": {
+    "available": ["fr", "de", "zh-Hans", "zh-Hant"]
+  }
 }

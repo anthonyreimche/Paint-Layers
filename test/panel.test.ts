@@ -24,6 +24,7 @@ import type {
   UITokens,
 } from "../src/safelight";
 import { fakeStore } from "./fake-store";
+import { fakeI18n } from "./fake-i18n";
 
 interface El {
   type: unknown;
@@ -151,6 +152,7 @@ beforeEach(() => {
       },
     },
     components: { Panel, Slider },
+    i18n: fakeI18n().i18n,
     stores: {
       create: fakeStore,
       useDevelopStore,

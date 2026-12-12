@@ -29,6 +29,7 @@ export function PaintPanel() {
   const { Panel, Slider } = a.components;
   const { Button, Select, ColourField, Text, Toggle, List, ListRow } = a.ui;
   const { BrushTipPicker, blendModes } = a.develop;
+  const t = a.i18n.useT();
   const modeOptions = blendModes.map((m, i) => ({ value: String(i), label: m.label }));
   const dev = a.stores.useDevelopStore;
   const react = a.react;
@@ -107,12 +108,12 @@ export function PaintPanel() {
   };
 
   const layerRow = (layer: Layer, slot: number) => {
-    const name = layer.name || "Untitled";
+    const name = layer.name || t("Untitled");
     return h(ListRow, {
       key: layer.id,
       label: name,
       detail: blendModes[layer.mode]?.label ?? blendModes[0].label,
-      title: "Paint on this layer; double-click to rename",
+      title: t("Paint on this layer; double-click to rename"),
       selected: layer.id === active?.id,
       dimmed: !layer.visible,
       visible: layer.visible,
@@ -132,22 +133,22 @@ export function PaintPanel() {
       },
       actions: [
         {
-          label: `Move ${name} up`,
+          label: t("Move {name} up", { name }),
           icon: "↑",
-          title: "Move up",
+          title: t("Move up"),
           disabled: slot === layers.length - 1,
           onClick: () => shiftLayer(layer.id, 1),
         },
         {
-          label: `Move ${name} down`,
+          label: t("Move {name} down", { name }),
           icon: "↓",
-          title: "Move down",
+          title: t("Move down"),
           disabled: slot === 0,
           onClick: () => shiftLayer(layer.id, -1),
         },
       ],
       onRemove: () => removeLayer(layer.id),
-      removeLabel: `Delete ${name}`,
+      removeLabel: t("Delete {name}", { name }),
     });
   };
 
@@ -161,26 +162,26 @@ export function PaintPanel() {
         h(
           "div",
           { className: cls.head },
-          h("span", { className: cls.caption }, "Blending"),
+          h("span", { className: cls.caption }, t("Blending")),
           h(
             Button,
             {
               variant: "ghost",
               size: "sm",
-              title: "Reset this layer's blend mode and opacity",
+              title: t("Reset this layer's blend mode and opacity"),
               onClick: () => setLayer(layer.id, { mode: 0, opacity: 1 }, "Reset Paint Layer", `${blendModes[0].label} · 100%`),
             },
-            "Reset",
+            t("Reset"),
           ),
         ),
         h(Select, {
           value: String(layer.mode),
           options: modeOptions,
-          ariaLabel: "Blend mode",
+          ariaLabel: t("Blend mode"),
           onChange: (v: string) => setLayer(layer.id, { mode: Number(v) }, "Paint Layer Blend Mode", blendModes[Number(v)]?.label),
         }),
         h(Slider, {
-          label: "Opacity",
+          label: t("Opacity"),
           value: Math.round(layer.opacity * 100),
           min: 0,
           max: 100,
@@ -192,7 +193,7 @@ export function PaintPanel() {
         h(
           Button,
           { size: "sm", full: true, disabled: layer.dabs.length === 0, onClick: () => clearLayer(layer.id) },
-          "Clear Layer",
+          t("Clear Layer"),
         ),
       ),
     );
@@ -210,7 +211,7 @@ export function PaintPanel() {
   ) =>
     h(Slider, {
       key: label,
-      label,
+      label: t(label),
       value: Math.round(value * scale),
       min,
       max,
@@ -233,11 +234,11 @@ export function PaintPanel() {
     h(
       "div",
       { className: cls.section },
-      h("span", { className: cls.caption }, "Brush"),
+      h("span", { className: cls.caption }, t("Brush")),
       h(BrushTipPicker, {
         tips,
         value: pickedTip?.id ?? null,
-        roundTitle: tips.length === 0 ? "Round. Install Texture Brushes for fog, cloud and other brushes" : "Round",
+        roundTitle: tips.length === 0 ? t("Round. Install Texture Brushes for fog, cloud and other brushes") : t("Round"),
         onChange: (id, tip) => d.pickTip(id, tip?.brush),
       }),
     );
@@ -247,26 +248,27 @@ export function PaintPanel() {
   const atCap = layers.length >= MAX_LAYERS;
   const status = armed
     ? active
-      ? `${brushErase ? "Erase from" : "Paint on"} ${active.name || "Untitled"}`
-      : "Paint to add a layer"
-    : `${layers.length}/${MAX_LAYERS} layers`;
+      ? t(brushErase ? "Erase from {name}" : "Paint on {name}", { name: active.name || t("Untitled") })
+      : t("Paint to add a layer")
+    : t("{count}/{max} layers", { count: layers.length, max: MAX_LAYERS });
 
   return h(Panel, {
-    title: "Paint Layers",
+    id: "Paint Layers",
+    title: t("Paint Layers"),
     defaultOpen: true,
     children: h(
       "div",
       { className: cls.panel },
       h(
         Button,
-        { full: true, disabled: atCap, title: atCap ? `Layer limit reached (${MAX_LAYERS})` : undefined, onClick: add },
-        "+ Add Layer",
+        { full: true, disabled: atCap, title: atCap ? t("Layer limit reached ({max})", { max: MAX_LAYERS }) : undefined, onClick: add },
+        t("+ Add Layer"),
       ),
       h(
         "div",
         { className: cls.head },
         h(Text, { size: "xs", tone: "muted", truncate: true, title: status, children: status }),
-        h(Button, { size: "sm", onClick: () => d.toggleArmed() }, armed ? "Done" : "Paint"),
+        h(Button, { size: "sm", onClick: () => d.toggleArmed() }, armed ? t("Done") : t("Paint")),
       ),
       armed
         ? h(
@@ -276,8 +278,8 @@ export function PaintPanel() {
               "div",
               { onClickCapture: noteFieldClick },
               h(ColourField, {
-                label: "Colour",
-                title: "The colour the brush paints",
+                label: t("Colour"),
+                title: t("The colour the brush paints"),
                 hue: colourHue,
                 saturation: colourSaturation,
                 lightness: colourLightness,
@@ -311,7 +313,7 @@ export function PaintPanel() {
                     key: "Follow stroke",
                     checked: brushFollowStroke,
                     onChange: (v: boolean) => dynamics({ brushFollowStroke: v }),
-                    label: "Follow stroke",
+                    label: t("Follow stroke"),
                   }),
                   brushSlider("Flow jitter", brushFlowJitter, 0, Math.round(tipDefaults.brushFlowJitter * 100), (v) => dynamics({ brushFlowJitter: v })),
                 ]
@@ -319,13 +321,13 @@ export function PaintPanel() {
             h(Toggle, {
               checked: brushErase,
               onChange: (v: boolean) => d.setBrushErase(v),
-              label: h("span", { title: "Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow" }, "Erase"),
-              ariaLabel: "Erase",
+              label: h("span", { title: t("Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow") }, t("Erase")),
+              ariaLabel: t("Erase"),
             }),
           )
         : null,
       layers.length > 0
-        ? h(List, { ariaLabel: "Paint layers", children: topFirst.map(({ layer, slot }) => layerRow(layer, slot)) })
+        ? h(List, { ariaLabel: t("Paint layers"), children: topFirst.map(({ layer, slot }) => layerRow(layer, slot)) })
         : null,
       active ? layerEditor(active) : null,
     ),

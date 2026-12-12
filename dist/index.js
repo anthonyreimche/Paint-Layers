@@ -235,44 +235,44 @@ function ie(e) {
 	};
 }
 // src/layers.ts
-var D = (e) => typeof e == "number" && Number.isFinite(e), ae = (e) => typeof e == "object" && !!e;
-function oe(e) {
-	if (!ae(e)) return !1;
+var D = (e) => typeof e == "number" && Number.isFinite(e), O = (e) => typeof e == "object" && !!e;
+function ae(e) {
+	if (!O(e)) return !1;
 	let t = e.color;
 	return D(e.x) && D(e.y) && D(e.radius) && D(e.feather) && D(e.opacity) && D(e.flow) && typeof e.erase == "boolean" && (e.strokeStart === void 0 || typeof e.strokeStart == "boolean") && (e.tip === void 0 || typeof e.tip == "string") && (e.angle === void 0 || D(e.angle)) && Array.isArray(t) && t.length === 3 && t.every(D);
 }
-function se(e) {
+function oe(e) {
 	return Number.isInteger(e) && D(e) && e >= 0 && e < 16 ? e : v.mode;
 }
-function ce(e) {
+function se(e) {
 	return D(e) && e >= 0 && e <= 1 ? e : v.opacity;
 }
-function le(e) {
+function ce(e) {
 	return typeof e == "boolean" ? e : D(e) ? e !== 0 : v.visible;
 }
-function ue(e) {
+function le(e) {
 	let t = e[b.layers];
 	return Array.isArray(t) ? t.slice(0, 4).map((t, n) => {
-		let r = ae(t) ? t : {};
+		let r = O(t) ? t : {};
 		return {
 			id: typeof r.id == "string" && r.id ? r.id : `layer-${n}`,
 			name: typeof r.name == "string" ? r.name : `Layer ${n + 1}`,
-			dabs: Array.isArray(r.dabs) ? r.dabs.filter(oe) : [],
-			mode: se(e[y("mode", n)]),
-			opacity: ce(e[y("opacity", n)]),
-			visible: le(e[y("visible", n)])
+			dabs: Array.isArray(r.dabs) ? r.dabs.filter(ae) : [],
+			mode: oe(e[y("mode", n)]),
+			opacity: se(e[y("opacity", n)]),
+			visible: ce(e[y("visible", n)])
 		};
 	}) : [];
 }
-function de(e) {
-	let t = { [b.layers]: O(e) };
+function ue(e) {
+	let t = { [b.layers]: de(e) };
 	for (let n = 0; n < 4; n++) {
 		let r = e[n];
 		t[y("mode", n)] = r ? r.mode : v.mode, t[y("opacity", n)] = r ? r.opacity : v.opacity, t[y("visible", n)] = r ? r.visible : !1;
 	}
 	return t;
 }
-function O(e) {
+function de(e) {
 	return e.map(({ id: e, name: t, dabs: n }) => ({
 		id: e,
 		name: t,
@@ -295,13 +295,13 @@ function A(e, t) {
 function j(e, t) {
 	return e.filter((e) => e.id !== t);
 }
-function fe(e, t, n) {
+function M(e, t, n) {
 	let r = e.findIndex((e) => e.id === t), i = r + n;
 	if (r < 0 || i < 0 || i >= e.length) return e;
 	let a = [...e];
 	return [a[r], a[i]] = [a[i], a[r]], a;
 }
-function M(e, t, n) {
+function fe(e, t, n) {
 	return e.map((e) => e.id === t ? {
 		...e,
 		...n
@@ -320,12 +320,12 @@ function pe(e, t) {
 function P() {
 	return n().stores.useDevelopStore.getState();
 }
-var F = () => ue(P().paramBag);
+var F = () => le(P().paramBag);
 function I() {
 	return `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 function L(e) {
-	P().setDynParams(de(e));
+	P().setDynParams(ue(e));
 }
 function R(e, t, n) {
 	L(e), P().commitEdit(t, { detail: n });
@@ -333,30 +333,30 @@ function R(e, t, n) {
 var z = (e, t) => e.find((e) => e.id === t)?.name ?? "";
 function me(e, t) {
 	let n = F(), r = pe(n, e);
-	if (r) return B(r.id, t), r.id;
+	if (r) return he(r.id, t), r.id;
 	let i = I();
 	return L(N(A(n, i), i, t)), i;
 }
-function B(e, t) {
-	P().setDynParams({ [b.layers]: O(N(F(), e, t)) });
+function he(e, t) {
+	P().setDynParams({ [b.layers]: de(N(F(), e, t)) });
 }
-function V(e) {
+function B(e) {
 	return P().commitEdit("Paint Stroke", { detail: z(F(), e) });
 }
-function he() {
+function ge() {
 	let e = F(), t = I(), n = A(e, t);
 	return n === e ? null : (R(n, "Add Paint Layer", z(n, t)), t);
 }
-function ge(e) {
+function _e(e) {
 	let t = F();
 	R(j(t, e), "Delete Paint Layer", z(t, e));
 }
-function _e(e, t) {
-	let n = F(), r = fe(n, e, t);
+function ve(e, t) {
+	let n = F(), r = M(n, e, t);
 	r !== n && R(r, "Move Paint Layer", z(r, e));
 }
-function H(e, t, n, r) {
-	let i = M(F(), e, t);
+function V(e, t, n, r) {
+	let i = fe(F(), e, t);
 	if (!n) {
 		L(i);
 		return;
@@ -364,25 +364,25 @@ function H(e, t, n, r) {
 	let a = z(i, e);
 	R(i, n, r ? `${a}: ${r}` : a);
 }
-function ve(e, t) {
+function ye(e, t) {
 	let n = F().find((e) => e.id === t);
 	P().commitEdit(e, { detail: n ? `${n.name}: ${Math.round(n.opacity * 100)}%` : void 0 });
 }
-function ye(e) {
-	let t = M(F(), e, { dabs: [] });
+function be(e) {
+	let t = fe(F(), e, { dabs: [] });
 	R(t, "Clear Paint Layer", z(t, e));
 }
-async function U() {
+async function H() {
 	L([]), await P().commitEdit("Reset Paint Layers", { detail: "All settings" });
 }
 // src/Overlay.ts
-var W = {
+var U = {
 	size: "brushSize",
 	feather: "brushFeather",
 	opacity: "brushOpacity",
 	flow: "brushFlow"
 };
-function be(e) {
+function W(e) {
 	let { brushSize: t, brushFeather: r, brushOpacity: a, brushFlow: o, brushErase: s } = e, c = i(e, n().develop.brushTips().map((e) => e.id));
 	return {
 		brushSize: t,
@@ -393,7 +393,7 @@ function be(e) {
 		...c ? { tip: c } : {}
 	};
 }
-function G() {
+function xe() {
 	let e = n().react, t = n().stores.useDevelopStore, i = h()((e) => e.armed), c = t((e) => e.photoId), l = h()((e) => e.brushSize), u = h()((e) => e.brushFeather), d = h()((e) => e.brushErase), f = h()((e) => e.brushPreview), p = h()((e) => e.tip), m = !n().develop.useBrushTips().some((e) => e.id === p), { rect: g, imageRect: _, toImage: v } = n().develop.useDevelopOverlay(), [y, b] = e.useState(!1), [x, S] = e.useState(null), C = e.useRef(null), w = e.useRef(null), T = i && !!g && !!c && !!v, E = _ && _.h > 0 ? _.w / _.h : 1;
 	return e.useEffect(() => {
 		C.current = null, w.current = null;
@@ -402,7 +402,7 @@ function G() {
 			if (!T || e.button !== 0 || !v) return;
 			let t = n().develop.framePoint(e.currentTarget, e.clientX, e.clientY), r = v(t.x, t.y);
 			e.preventDefault(), e.stopPropagation(), e.currentTarget.setPointerCapture(e.pointerId);
-			let i = be(h().getState()), c = a(i, s(h().getState().color), e.altKey), l = n().develop.brush, u = w.current, d = e.shiftKey && u ? l.lineDabs(u, r, c, E, l.tipSpacing(i.tip)).flatMap((e) => l.tipDabs(e, i.tip, {
+			let i = W(h().getState()), c = a(i, s(h().getState().color), e.altKey), l = n().develop.brush, u = w.current, d = e.shiftKey && u ? l.lineDabs(u, r, c, E, l.tipSpacing(i.tip)).flatMap((e) => l.tipDabs(e, i.tip, {
 				x: r.x - u.x,
 				y: r.y - u.y
 			}, E, Math.random)) : l.tipDabs(o(r, c, !0), i.tip, {
@@ -420,17 +420,17 @@ function G() {
 			S(t), b(e.altKey);
 			let r = C.current;
 			if (!r) return;
-			let i = v(t.x, t.y), c = be(h().getState()), l = n().develop.brush;
+			let i = v(t.x, t.y), c = W(h().getState()), l = n().develop.brush;
 			if (!l.shouldStamp(r.last, i, c.brushSize, E, l.tipSpacing(c.tip))) return;
 			let u = {
 				x: i.x - r.last.x,
 				y: i.y - r.last.y
 			}, d = o(i, a(c, s(h().getState().color), e.altKey), !1);
-			B(r.layerId, l.tipDabs(d, c.tip, u, E, Math.random)), r.last = i, w.current = i;
+			he(r.layerId, l.tipDabs(d, c.tip, u, E, Math.random)), r.last = i, w.current = i;
 		},
 		onPointerUp: (e) => {
 			let t = C.current;
-			t && (C.current = null, e.currentTarget.releasePointerCapture(e.pointerId), V(t.layerId));
+			t && (C.current = null, e.currentTarget.releasePointerCapture(e.pointerId), B(t.layerId));
 		},
 		onPointerLeave: () => {
 			C.current || S(null);
@@ -449,21 +449,21 @@ function G() {
 		erase: y || d
 	})) : null;
 }
-function xe(e, t) {
+function G(e, t) {
 	let r = h().getState(), i = n().develop.brush.step(e, {
 		size: r.brushSize,
 		feather: r.brushFeather,
 		opacity: r.brushOpacity,
 		flow: r.brushFlow
 	});
-	return i ? (t && h().setState({ [W[i.key]]: i.value }), !0) : !1;
+	return i ? (t && h().setState({ [U[i.key]]: i.value }), !0) : !1;
 }
 var K = {
-	overlay: G,
+	overlay: xe,
 	zoomable: !0,
 	onEscape: () => h().getState().setArmed(!1),
-	onAction: (e) => xe(e, !0),
-	wants: (e) => xe(e, !1)
+	onAction: (e) => G(e, !0),
+	wants: (e) => G(e, !1)
 }, q = "safelight-paint-layers", Se = `${q}.styles`, J = {
 	panel: `${q}-panel`,
 	head: `${q}-head`,
@@ -504,97 +504,97 @@ function De() {
 // src/Panel.ts
 var Oe = 40, ke = 1e3;
 function Ae() {
-	let e = n(), { Panel: t, Slider: i } = e.components, { Button: a, Select: o, ColourField: s, Text: c, Toggle: l, List: d, ListRow: f } = e.ui, { BrushTipPicker: p, blendModes: m } = e.develop, g = m.map((e, t) => ({
+	let e = n(), { Panel: t, Slider: i } = e.components, { Button: a, Select: o, ColourField: s, Text: c, Toggle: l, List: d, ListRow: f } = e.ui, { BrushTipPicker: p, blendModes: m } = e.develop, g = e.i18n.useT(), _ = m.map((e, t) => ({
 		value: String(t),
 		label: e.label
-	})), _ = e.stores.useDevelopStore, v = e.react, y = h()((e) => e.armed), b = h()((e) => e.activeLayerId), x = h()((e) => e.colourHue), S = h()((e) => e.colourSaturation), C = h()((e) => e.colourLightness), w = _((e) => e.paramBag), T = h()((e) => e.brushSize), E = h()((e) => e.brushFeather), ee = h()((e) => e.brushOpacity), te = h()((e) => e.brushFlow), ne = h()((e) => e.brushErase), re = h()((e) => e.tip), ie = h()((e) => e.brushSpacing), D = h()((e) => e.brushScatter), ae = h()((e) => e.brushCount), oe = h()((e) => e.brushSizeJitter), se = h()((e) => e.brushAngle), ce = h()((e) => e.brushAngleJitter), le = h()((e) => e.brushFollowStroke), de = h()((e) => e.brushFlowJitter), O = e.develop.useBrushTips(), k = e.develop.useCanvasToolHeld(), A = e.develop.usePickDragHeld(), j = v.useRef(!1), fe = () => {
-		A && (j.current = !0, setTimeout(() => {
-			j.current = !1;
+	})), v = e.stores.useDevelopStore, y = e.react, b = h()((e) => e.armed), x = h()((e) => e.activeLayerId), S = h()((e) => e.colourHue), C = h()((e) => e.colourSaturation), w = h()((e) => e.colourLightness), T = v((e) => e.paramBag), E = h()((e) => e.brushSize), ee = h()((e) => e.brushFeather), te = h()((e) => e.brushOpacity), ne = h()((e) => e.brushFlow), re = h()((e) => e.brushErase), ie = h()((e) => e.tip), D = h()((e) => e.brushSpacing), O = h()((e) => e.brushScatter), ae = h()((e) => e.brushCount), oe = h()((e) => e.brushSizeJitter), se = h()((e) => e.brushAngle), ce = h()((e) => e.brushAngleJitter), ue = h()((e) => e.brushFollowStroke), de = h()((e) => e.brushFlowJitter), k = e.develop.useBrushTips(), A = e.develop.useCanvasToolHeld(), j = e.develop.usePickDragHeld(), M = y.useRef(!1), fe = () => {
+		j && (M.current = !0, setTimeout(() => {
+			M.current = !1;
 		}, 0));
 	};
-	v.useEffect(() => {
-		if (y && A) return e.ui.onEscape(() => e.develop.setCanvasTool(K));
-	}, [y, A]), v.useEffect(() => {
-		!y || k || A || (j.current ? (j.current = !1, e.develop.setCanvasTool(K)) : h().getState().setArmed(!1));
+	y.useEffect(() => {
+		if (b && j) return e.ui.onEscape(() => e.develop.setCanvasTool(K));
+	}, [b, j]), y.useEffect(() => {
+		!b || A || j || (M.current ? (M.current = !1, e.develop.setCanvasTool(K)) : h().getState().setArmed(!1));
 	}, [
-		y,
-		k,
-		A
+		b,
+		A,
+		j
 	]);
-	let M = ue(w), N = pe(M, b), [P, F] = v.useState(null), I = P ? M.findIndex((e) => e.id === P) : -1;
-	v.useEffect(() => {
-		Ee(I >= 0 ? I : null);
-	}, [I]), v.useEffect(() => () => Ee(null), []);
-	let L = (e) => h().getState().setActiveLayer(e), R = () => {
-		let e = he();
-		e && L(e);
-	}, z = (e, t) => {
-		let n = e.name || "Untitled";
+	let N = le(T), P = pe(N, x), [F, I] = y.useState(null), L = F ? N.findIndex((e) => e.id === F) : -1;
+	y.useEffect(() => {
+		Ee(L >= 0 ? L : null);
+	}, [L]), y.useEffect(() => () => Ee(null), []);
+	let R = (e) => h().getState().setActiveLayer(e), z = () => {
+		let e = ge();
+		e && R(e);
+	}, me = (e, t) => {
+		let n = e.name || g("Untitled");
 		return r(f, {
 			key: e.id,
 			label: n,
 			detail: m[e.mode]?.label ?? m[0].label,
-			title: "Paint on this layer; double-click to rename",
-			selected: e.id === N?.id,
+			title: g("Paint on this layer; double-click to rename"),
+			selected: e.id === P?.id,
 			dimmed: !e.visible,
 			visible: e.visible,
-			onClick: () => L(e.id),
-			onMouseEnter: () => F(e.id),
-			onMouseLeave: () => F(null),
-			onToggleVisible: () => H(e.id, { visible: !e.visible }, e.visible ? "Hide Paint Layer" : "Show Paint Layer"),
+			onClick: () => R(e.id),
+			onMouseEnter: () => I(e.id),
+			onMouseLeave: () => I(null),
+			onToggleVisible: () => V(e.id, { visible: !e.visible }, e.visible ? "Hide Paint Layer" : "Show Paint Layer"),
 			onRename: (t) => {
 				let n = t.slice(0, Oe).trimEnd();
-				n !== e.name && H(e.id, { name: n }, "Rename Paint Layer");
+				n !== e.name && V(e.id, { name: n }, "Rename Paint Layer");
 			},
 			onRenamingChange: (e) => {
-				e || F(null);
+				e || I(null);
 			},
 			actions: [{
-				label: `Move ${n} up`,
+				label: g("Move {name} up", { name: n }),
 				icon: "↑",
-				title: "Move up",
-				disabled: t === M.length - 1,
-				onClick: () => _e(e.id, 1)
+				title: g("Move up"),
+				disabled: t === N.length - 1,
+				onClick: () => ve(e.id, 1)
 			}, {
-				label: `Move ${n} down`,
+				label: g("Move {name} down", { name: n }),
 				icon: "↓",
-				title: "Move down",
+				title: g("Move down"),
 				disabled: t === 0,
-				onClick: () => _e(e.id, -1)
+				onClick: () => ve(e.id, -1)
 			}],
-			onRemove: () => ge(e.id),
-			removeLabel: `Delete ${n}`
+			onRemove: () => _e(e.id),
+			removeLabel: g("Delete {name}", { name: n })
 		});
-	}, me = (e) => r("div", { className: J.editor }, r("div", { className: J.section }, r("div", { className: J.head }, r("span", { className: J.caption }, "Blending"), r(a, {
+	}, he = (e) => r("div", { className: J.editor }, r("div", { className: J.section }, r("div", { className: J.head }, r("span", { className: J.caption }, g("Blending")), r(a, {
 		variant: "ghost",
 		size: "sm",
-		title: "Reset this layer's blend mode and opacity",
-		onClick: () => H(e.id, {
+		title: g("Reset this layer's blend mode and opacity"),
+		onClick: () => V(e.id, {
 			mode: 0,
 			opacity: 1
 		}, "Reset Paint Layer", `${m[0].label} · 100%`)
-	}, "Reset")), r(o, {
+	}, g("Reset"))), r(o, {
 		value: String(e.mode),
-		options: g,
-		ariaLabel: "Blend mode",
-		onChange: (t) => H(e.id, { mode: Number(t) }, "Paint Layer Blend Mode", m[Number(t)]?.label)
+		options: _,
+		ariaLabel: g("Blend mode"),
+		onChange: (t) => V(e.id, { mode: Number(t) }, "Paint Layer Blend Mode", m[Number(t)]?.label)
 	}), r(i, {
-		label: "Opacity",
+		label: g("Opacity"),
 		value: Math.round(e.opacity * 100),
 		min: 0,
 		max: 100,
 		step: 1,
 		defaultValue: 100,
-		onChange: (t) => H(e.id, { opacity: t / 100 }),
-		onCommit: () => ve("Paint Layer Opacity", e.id)
+		onChange: (t) => V(e.id, { opacity: t / 100 }),
+		onCommit: () => ye("Paint Layer Opacity", e.id)
 	}), r(a, {
 		size: "sm",
 		full: !0,
 		disabled: e.dabs.length === 0,
-		onClick: () => ye(e.id)
-	}, "Clear Layer"))), B = (e, t, n, a, o, s = 100, c = 100) => r(i, {
+		onClick: () => be(e.id)
+	}, g("Clear Layer")))), B = (e, t, n, a, o, s = 100, c = 100) => r(i, {
 		key: e,
-		label: e,
+		label: g(e),
 		value: Math.round(t * c),
 		min: n,
 		max: s,
@@ -604,69 +604,73 @@ function Ae() {
 			o(Math.min(s, Math.max(n, Math.round(e))) / c), h().getState().setBrushPreview(!0);
 		},
 		onCommit: () => h().getState().setBrushPreview(!1)
-	}), V = O.find((e) => e.id === re) ?? null, U = u(V?.brush), W = (e) => G.setBrushDynamics(e), be = () => r("div", { className: J.section }, r("span", { className: J.caption }, "Brush"), r(p, {
-		tips: O,
-		value: V?.id ?? null,
-		roundTitle: O.length === 0 ? "Round. Install Texture Brushes for fog, cloud and other brushes" : "Round",
+	}), H = k.find((e) => e.id === ie) ?? null, U = u(H?.brush), W = (e) => G.setBrushDynamics(e), xe = () => r("div", { className: J.section }, r("span", { className: J.caption }, g("Brush")), r(p, {
+		tips: k,
+		value: H?.id ?? null,
+		roundTitle: k.length === 0 ? g("Round. Install Texture Brushes for fog, cloud and other brushes") : g("Round"),
 		onChange: (e, t) => G.pickTip(e, t?.brush)
-	})), G = h().getState(), xe = M.map((e, t) => ({
+	})), G = h().getState(), q = N.map((e, t) => ({
 		layer: e,
 		slot: t
-	})).reverse(), q = M.length >= 4, Se = y ? N ? `${ne ? "Erase from" : "Paint on"} ${N.name || "Untitled"}` : "Paint to add a layer" : `${M.length}/4 layers`;
+	})).reverse(), Se = N.length >= 4, Ce = b ? P ? g(re ? "Erase from {name}" : "Paint on {name}", { name: P.name || g("Untitled") }) : g("Paint to add a layer") : g("{count}/{max} layers", {
+		count: N.length,
+		max: 4
+	});
 	return r(t, {
-		title: "Paint Layers",
+		id: "Paint Layers",
+		title: g("Paint Layers"),
 		defaultOpen: !0,
 		children: r("div", { className: J.panel }, r(a, {
 			full: !0,
-			disabled: q,
-			title: q ? "Layer limit reached (4)" : void 0,
-			onClick: R
-		}, "+ Add Layer"), r("div", { className: J.head }, r(c, {
+			disabled: Se,
+			title: Se ? g("Layer limit reached ({max})", { max: 4 }) : void 0,
+			onClick: z
+		}, g("+ Add Layer")), r("div", { className: J.head }, r(c, {
 			size: "xs",
 			tone: "muted",
 			truncate: !0,
-			title: Se,
-			children: Se
+			title: Ce,
+			children: Ce
 		}), r(a, {
 			size: "sm",
 			onClick: () => G.toggleArmed()
-		}, y ? "Done" : "Paint")), y ? r("div", { className: J.brush }, r("div", { onClickCapture: fe }, r(s, {
-			label: "Colour",
-			title: "The colour the brush paints",
-			hue: x,
-			saturation: S,
-			lightness: C,
+		}, g(b ? "Done" : "Paint"))), b ? r("div", { className: J.brush }, r("div", { onClickCapture: fe }, r(s, {
+			label: g("Colour"),
+			title: g("The colour the brush paints"),
+			hue: S,
+			saturation: C,
+			lightness: w,
 			onChange: (e) => G.setColourChannels({
 				hue: e.hue,
-				saturation: e.saturation ?? S,
-				lightness: e.lightness ?? C
+				saturation: e.saturation ?? C,
+				lightness: e.lightness ?? w
 			}),
 			onCommit: () => {
-				A && e.develop.setCanvasTool(K);
+				j && e.develop.setCanvasTool(K);
 			}
-		})), be(), B("Size", T, 1, 8, (e) => G.setBrushSize(e), 50), V ? null : B("Feather", E, 0, 50, (e) => G.setBrushFeather(e)), B("Opacity", ee, 1, 100, (e) => G.setBrushOpacity(e)), B("Flow", te, 1, 100, (e) => G.setBrushFlow(e)), V ? [
-			B("Spacing", ie, 1, Math.round(U.brushSpacing * 100), (e) => W({ brushSpacing: e }), ke),
-			B("Scatter", D, 0, Math.round(U.brushScatter * 100), (e) => W({ brushScatter: e }), ke),
+		})), xe(), B("Size", E, 1, 8, (e) => G.setBrushSize(e), 50), H ? null : B("Feather", ee, 0, 50, (e) => G.setBrushFeather(e)), B("Opacity", te, 1, 100, (e) => G.setBrushOpacity(e)), B("Flow", ne, 1, 100, (e) => G.setBrushFlow(e)), H ? [
+			B("Spacing", D, 1, Math.round(U.brushSpacing * 100), (e) => W({ brushSpacing: e }), ke),
+			B("Scatter", O, 0, Math.round(U.brushScatter * 100), (e) => W({ brushScatter: e }), ke),
 			B("Count", ae, 1, U.brushCount, (e) => W({ brushCount: e }), 16, 1),
 			B("Size jitter", oe, 0, Math.round(U.brushSizeJitter * 100), (e) => W({ brushSizeJitter: e })),
 			B("Angle", se, -180, Math.round(U.brushAngle * 180 / Math.PI), (e) => W({ brushAngle: e }), 180, 180 / Math.PI),
 			B("Angle jitter", ce, 0, Math.round(U.brushAngleJitter * 100), (e) => W({ brushAngleJitter: e })),
 			r(l, {
 				key: "Follow stroke",
-				checked: le,
+				checked: ue,
 				onChange: (e) => W({ brushFollowStroke: e }),
-				label: "Follow stroke"
+				label: g("Follow stroke")
 			}),
 			B("Flow jitter", de, 0, Math.round(U.brushFlowJitter * 100), (e) => W({ brushFlowJitter: e }))
 		] : null, r(l, {
-			checked: ne,
+			checked: re,
 			onChange: (e) => G.setBrushErase(e),
-			label: r("span", { title: "Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow" }, "Erase"),
-			ariaLabel: "Erase"
-		})) : null, M.length > 0 ? r(d, {
-			ariaLabel: "Paint layers",
-			children: xe.map(({ layer: e, slot: t }) => z(e, t))
-		}) : null, N ? me(N) : null)
+			label: r("span", { title: g("Alt erase · [ ] size · ⇧ feather · , . opacity · ⇧, ⇧. flow") }, g("Erase")),
+			ariaLabel: g("Erase")
+		})) : null, N.length > 0 ? r(d, {
+			ariaLabel: g("Paint layers"),
+			children: q.map(({ layer: e, slot: t }) => me(e, t))
+		}) : null, P ? he(P) : null)
 	});
 }
 // src/index.ts
@@ -688,7 +692,7 @@ function je(e) {
 			width: 250
 		},
 		modules: ["develop"],
-		onReset: () => void U()
+		onReset: () => void H()
 	});
 }
 function Me() {

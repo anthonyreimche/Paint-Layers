@@ -48,7 +48,11 @@ it costs nothing there.
 
 ## Requirements
 
-Safelight 3.2.10 or later, for its blend modes (`slBlend` and `api.develop.blendModes`), a tip's scatter, count and jitter (`api.develop.brush.tipDabs`), paint textures on extension stages (the `paint` texture kind), the brush tip list and its tip picker, and the kit's list rows. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
+Safelight 3.2.11 or later, for the panel's languages; 3.2.10 brought its blend modes (`slBlend` and `api.develop.blendModes`), a tip's scatter, count and jitter (`api.develop.brush.tipDabs`), paint textures on extension stages (the `paint` texture kind), the brush tip list and its tip picker, and the kit's list rows. Textured brushes come from an extension that registers brush tips, such as Texture Brushes.
+
+## Languages
+
+From 1.4.0, on Safelight 3.2.11 or newer, the panel follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Layer names, the blend modes' names (Safelight's own) and Undo's step names stay as they are.
 
 ## Build
 
